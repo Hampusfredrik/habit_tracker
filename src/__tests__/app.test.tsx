@@ -20,6 +20,13 @@ async function flush() {
   });
 }
 
+/** Wait (up to 3 s) until the element's text contains `text`; data loads asynchronously from IndexedDB. */
+async function waitForText(el: HTMLElement, text: string) {
+  const until = Date.now() + 3000;
+  while (!el.textContent?.includes(text) && Date.now() < until) await flush();
+  expect(el.textContent).toContain(text);
+}
+
 describe('App shell', () => {
   it('shows a Swedish empty state on every tab', async () => {
     const el = document.createElement('div');
@@ -31,21 +38,21 @@ describe('App shell', () => {
     const tabs = Array.from(el.querySelectorAll<HTMLButtonElement>('nav button'));
     expect(tabs.map((b) => b.textContent)).toEqual([sv.tabs.routines, sv.tabs.trackers, sv.tabs.overview, sv.tabs.settings]);
 
-    expect(el.textContent).toContain(sv.empty.routinesTitle);
+    await waitForText(el, sv.empty.routinesTitle);
     expect(el.textContent).toContain(sv.header.today);
 
     await act(async () => tabs[1].click());
     await flush();
-    expect(el.textContent).toContain(sv.empty.trackersTitle);
+    await waitForText(el, sv.empty.trackersTitle);
     expect(location.hash).toBe('#/loggar');
 
     await act(async () => tabs[2].click());
     await flush();
-    expect(el.textContent).toContain(sv.empty.overviewTitle);
+    await waitForText(el, sv.empty.overviewTitle);
 
     await act(async () => tabs[3].click());
     await flush();
-    expect(el.textContent).toContain(sv.settings.syncOff);
+    await waitForText(el, sv.settings.syncOff);
 
     await act(async () => root.unmount());
   });
