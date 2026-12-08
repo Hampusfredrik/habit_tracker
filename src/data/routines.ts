@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type HabitDB, type Routine } from '../db';
-import { applyPause, slotKey } from '../lib/routines';
+import { db, type HabitDB, type Routine, type TimeOverride } from '../db';
+import { applyPause, cleanOverrides, resizeTimes, slotKey } from '../lib/routines';
 
 const nowIso = () => new Date().toISOString();
 export const newId = () => crypto.randomUUID();
@@ -10,6 +10,8 @@ export interface RoutineDraft {
   days: number[];
   target: number;
   times: string[] | null;
+  /** Different times on some weekdays; ignored when times is null. */
+  overrides?: TimeOverride[];
   paused: boolean;
 }
 
@@ -36,11 +38,15 @@ export async function loadDoneSlots(d: HabitDB): Promise<Map<string, Set<string>
 
 /** Create a routine (editId undefined) or update one. Returns its id. */
 export async function saveRoutine(draft: RoutineDraft, today: Date, editId?: string, d: HabitDB = db): Promise<string> {
+  const days = [...draft.days].sort((a, b) => a - b);
+  const target = Math.min(12, Math.max(1, Math.round(draft.target)));
+  const times = draft.times && draft.times.length ? resizeTimes(draft.times, target) : null;
   const base = {
     name: draft.name.trim(),
-    days: [...draft.days].sort((a, b) => a - b),
-    target: Math.min(12, Math.max(1, Math.round(draft.target))),
-    times: draft.times && draft.times.length ? draft.times.slice(0, draft.target) : null,
+    days,
+    target,
+    times,
+    time_overrides: times ? cleanOverrides(draft.overrides ?? [], days, target) : [],
     updated_at: nowIso(),
     dirty: 1 as const,
   };

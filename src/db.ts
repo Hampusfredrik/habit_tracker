@@ -15,12 +15,19 @@ export interface Pause {
   to: string | null;
 }
 
+/** Different times on some weekdays, e.g. { days: [5, 6], times: ['09:00'] }. */
+export interface TimeOverride {
+  days: number[]; // 0 = Monday … 6 = Sunday; a weekday is in at most one override
+  times: string[]; // same length as target
+}
+
 export interface Routine extends SyncFields {
   id: string;
   name: string;
   days: number[]; // 0 = Monday … 6 = Sunday
   target: number; // times per day
-  times: string[] | null; // "HH:MM"
+  times: string[] | null; // "HH:MM", the default times
+  time_overrides?: TimeOverride[]; // only used when times is set; missing = []
   pauses: Pause[];
   sort: number;
 }

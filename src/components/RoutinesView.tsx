@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Routine } from '../db';
 import { sv } from '../i18n/sv';
 import { dayKey, isSameDay } from '../lib/dates';
-import { byFirstTime, isDone, isPausedOn, planned, scheduleLabel, slotsOf, streak } from '../lib/routines';
+import { byFirstTime, isDone, isPausedOn, planned, scheduleLabel, slotsOf, streak, timesFor } from '../lib/routines';
 import { setSlot } from '../data/routines';
 import { CheckIcon, ClockIcon, MinusIcon, PencilIcon, ChevronDownIcon } from './Icons';
 
@@ -23,7 +23,7 @@ export function RoutinesView({ routines, done, selected, today, editMode, onEdit
   const isToday = isSameDay(selected, today);
   const slotsFor = (r: Routine) => done.get(r.id) ?? EMPTY;
 
-  const plannedList = routines.filter((r) => planned(r, selected)).sort(byFirstTime);
+  const plannedList = routines.filter((r) => planned(r, selected)).sort(byFirstTime(selected));
   const active = plannedList.filter((r) => !isDone(r, slotsFor(r), selected));
   const finished = plannedList.filter((r) => isDone(r, slotsFor(r), selected));
   const others = routines.filter((r) => !planned(r, selected));
@@ -45,7 +45,7 @@ export function RoutinesView({ routines, done, selected, today, editMode, onEdit
 
       <div className="stack">
         {active.map((r) => (
-          <RoutineRow key={r.id} r={r} slots={slotsOf(r, slotsFor(r), selected)} streakN={streak(r, slotsFor(r), selected)}
+          <RoutineRow key={r.id} r={r} times={timesFor(r, selected)} slots={slotsOf(r, slotsFor(r), selected)} streakN={streak(r, slotsFor(r), selected)}
             isToday={isToday} editMode={editMode} onToggle={toggle} onEdit={onEdit} />
         ))}
         {plannedList.length === 0 && <div className="card note">{sv.routines.nothingPlanned}</div>}
@@ -75,7 +75,8 @@ export function RoutinesView({ routines, done, selected, today, editMode, onEdit
                 const slots = slotsOf(r, slotsFor(r), selected);
                 const n = streak(r, slotsFor(r), selected);
                 const multi = r.target > 1;
-                const hasChips = multi && !!r.times?.length;
+                const times = timesFor(r, selected);
+                const hasChips = multi && !!times;
                 return (
                   <div key={r.id} className="card row-card">
                     <div className="row-main">
@@ -87,7 +88,7 @@ export function RoutinesView({ routines, done, selected, today, editMode, onEdit
                       </button>
                       {editMode && <EditButton r={r} onEdit={onEdit} />}
                     </div>
-                    {hasChips && <TimeChips r={r} slots={slots} onToggle={toggle} indent={56} />}
+                    {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={toggle} indent={56} />}
                   </div>
                 );
               })}
@@ -120,11 +121,11 @@ function EditButton({ r, onEdit }: { r: Routine; onEdit: (r: Routine) => void })
   );
 }
 
-function TimeChips({ r, slots, onToggle, indent }: { r: Routine; slots: boolean[]; onToggle: (r: Routine, i: number, on: boolean) => void; indent: number }) {
+function TimeChips({ r, times, slots, onToggle, indent }: { r: Routine; times: string[] | null; slots: boolean[]; onToggle: (r: Routine, i: number, on: boolean) => void; indent: number }) {
   return (
     <div className="chips" role="group" aria-label={sv.routines.ariaChips(r.name)} style={{ paddingLeft: indent }}>
       {slots.map((on, i) => {
-        const label = r.times?.[i] || '–';
+        const label = times?.[i] || '–';
         return (
           <button key={i} type="button" className="chip" aria-pressed={on} aria-label={sv.routines.ariaChip(label, on)} onClick={() => onToggle(r, i, !on)}>
             {on && <CheckIcon size={14} />}
@@ -138,6 +139,7 @@ function TimeChips({ r, slots, onToggle, indent }: { r: Routine; slots: boolean[
 
 interface RowProps {
   r: Routine;
+  times: string[] | null;
   slots: boolean[];
   streakN: number;
   isToday: boolean;
@@ -146,11 +148,10 @@ interface RowProps {
   onEdit: (r: Routine) => void;
 }
 
-function RoutineRow({ r, slots, streakN, isToday, editMode, onToggle, onEdit }: RowProps) {
+function RoutineRow({ r, times, slots, streakN, isToday, editMode, onToggle, onEdit }: RowProps) {
   const c = slots.filter(Boolean).length;
   const done = c >= r.target;
   const multi = r.target > 1;
-  const times = r.times?.length ? r.times : null;
   const hasChips = multi && !!times;
   const showPips = multi && !times;
 
@@ -200,7 +201,7 @@ function RoutineRow({ r, slots, streakN, isToday, editMode, onToggle, onEdit }: 
           </button>
         )}
       </div>
-      {hasChips && <TimeChips r={r} slots={slots} onToggle={onToggle} indent={60} />}
+      {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={onToggle} indent={60} />}
     </div>
   );
 }

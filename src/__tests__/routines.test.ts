@@ -142,7 +142,7 @@ describe('labels and times', () => {
       { name: 'a', times: ['07:00'], sort: 2 },
       { name: 'd', times: null, sort: 3 },
     ];
-    expect(list.sort(byFirstTime).map((x) => x.name)).toEqual(['a', 'b', 'c', 'd']);
+    expect(list.sort(byFirstTime(D(2026, 12, 8))).map((x) => x.name)).toEqual(['a', 'b', 'c', 'd']);
   });
 });
 

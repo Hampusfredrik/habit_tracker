@@ -3,7 +3,7 @@
 // Days are local calendar dates as 'YYYY-MM-DD' strings, so they compare
 // correctly with < and >.
 
-import type { Pause, Routine } from '../db';
+import type { Pause, Routine, TimeOverride } from '../db';
 import { addDays, dayKey, weekdayIndex } from './dates';
 import { sv } from '../i18n/sv';
 
@@ -119,14 +119,40 @@ export function resizeTimes(times: string[], n: number): string[] {
   return out;
 }
 
-/** Sort for the day list: routines with a time first, by time; others keep their order. */
-export function byFirstTime(a: Pick<Routine, 'times' | 'sort'>, b: Pick<Routine, 'times' | 'sort'>): number {
-  const ta = a.times?.[0] || null;
-  const tb = b.times?.[0] || null;
-  if (ta && tb && ta !== tb) return ta < tb ? -1 : 1;
-  if (ta && !tb) return -1;
-  if (tb && !ta) return 1;
-  return a.sort - b.sort;
+/** The times that apply on a given day: an override for that weekday, else the default times. */
+export function timesFor(r: Pick<Routine, 'times' | 'time_overrides'>, d: Date): string[] | null {
+  if (!r.times?.length) return null;
+  const wd = weekdayIndex(d);
+  const o = (r.time_overrides ?? []).find((x) => x.days.includes(wd));
+  return o ? o.times : r.times;
+}
+
+/**
+ * Tidy overrides before saving: keep only the routine's own weekdays, let each
+ * weekday appear once (first wins), drop empty ones, fit times to the target.
+ */
+export function cleanOverrides(overrides: TimeOverride[], days: number[], target: number): TimeOverride[] {
+  const used = new Set<number>();
+  const out: TimeOverride[] = [];
+  for (const o of overrides) {
+    const ds = [...new Set(o.days)].filter((x) => days.includes(x) && !used.has(x)).sort((a, b) => a - b);
+    if (!ds.length) continue;
+    ds.forEach((x) => used.add(x));
+    out.push({ days: ds, times: resizeTimes(o.times, target) });
+  }
+  return out;
+}
+
+/** Sort for a day's list: routines with a time that day first, by time; others keep their order. */
+export function byFirstTime(day: Date) {
+  return (a: Pick<Routine, 'times' | 'time_overrides' | 'sort'>, b: Pick<Routine, 'times' | 'time_overrides' | 'sort'>): number => {
+    const ta = timesFor(a, day)?.[0] || null;
+    const tb = timesFor(b, day)?.[0] || null;
+    if (ta && tb && ta !== tb) return ta < tb ? -1 : 1;
+    if (ta && !tb) return -1;
+    if (tb && !ta) return 1;
+    return a.sort - b.sort;
+  };
 }
 
 /**
