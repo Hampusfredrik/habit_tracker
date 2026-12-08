@@ -59,3 +59,9 @@ export function capitalize(s: string): string {
 export function formatTime(d: Date): string {
   return time24.format(d);
 }
+
+const SHORT_MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+/** "8 dec" */
+export function formatShortDate(d: Date): string {
+  return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
+}

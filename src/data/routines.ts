@@ -66,6 +66,7 @@ export async function saveRoutine(draft: RoutineDraft, today: Date, editId?: str
       deleted_at: null,
       pauses: draft.paused ? applyPause([], true, today) : [],
       sort: (last?.sort ?? -1) + 1,
+      created_at: nowIso(),
     });
     return id;
   });

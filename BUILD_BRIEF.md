@@ -133,7 +133,8 @@ Use the same shapes locally (Dexie) and in Supabase. All ids are **client-genera
 ```
 routine        id, household_id, name, days int[] (0=Mon…6=Sun), target int, times text[] | null,
                time_overrides jsonb [{days:int[], times:text[]}],   -- added after Phase 2, see below
-               pauses jsonb [{from:date,to:date|null}], sort int
+               pauses jsonb [{from:date,to:date|null}], sort int,
+               created_at timestamptz | null                       -- added in Phase 4, see below
 routine_check  id, routine_id, day date, slot int, done bool        unique(routine_id, day, slot)
 tracker        id, household_id, name, combine bool, sort int
 variable       id, tracker_id, label, type ('count'|'number'|'duration'|'binary'|'ordinal'|'text'),
@@ -143,6 +144,8 @@ entry          id, tracker_id, at timestamptz, note text, created_by uuid,
 ```
 
 **Change agreed with the owner after Phase 2:** a routine can have different times on some weekdays. `times` are the default times; `time_overrides` lists exceptions such as `{days: [5, 6], times: ["09:00"]}` (Saturday and Sunday at 09:00). Each weekday is in at most one exception, each exception has `target` times, and the times per day stay the same for every day. Exceptions only apply when `times` is set.
+
+**Added in Phase 4:** `routine.created_at` is set when a routine is made. Overview counts a routine's days from then, so days before it existed show as "not planned" instead of "missed". Routines made before Phase 4 have no `created_at` and count from their first check-off.
 
 `entry.vals` holds **all variables of one entry**. That's how "Pee + Poop in one change" is stored. The design file stores grouped entries as several records sharing `g`; in the real app, use one `entry` row with `vals` instead. Removing a variable archives it (`archived = true`), so old entries still export with their label.
 

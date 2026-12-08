@@ -1,0 +1,190 @@
+import { useState } from 'react';
+import type { Entry, Routine, Tracker, Variable } from '../db';
+import { sv } from '../i18n/sv';
+import { formatShortDate } from '../lib/dates';
+import { fmtGap, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
+import { scheduleLabel } from '../lib/routines';
+import { formatNumber, variableColors } from '../lib/trackers';
+import { DownloadIcon, PencilIcon } from './Icons';
+
+interface Props {
+  routines: Routine[];
+  done: Map<string, Set<string>>;
+  trackers: Tracker[];
+  variables: Variable[];
+  entries: Entry[];
+  today: Date;
+  dark: boolean;
+  onEditRoutine: (r: Routine) => void;
+  onEditTracker: (t: Tracker) => void;
+  onExport: (t: Tracker) => void;
+  onOpenDay: (t: Tracker, day: Date) => void;
+}
+
+// Dot grid geometry per range, from the design.
+const GRID: Record<RangeDays, { size: number; gap: number; cols: number; rad: number }> = {
+  7: { size: 34, gap: 8, cols: 7, rad: 9 },
+  30: { size: 16, gap: 4, cols: 15, rad: 4 },
+  90: { size: 7, gap: 3, cols: 30, rad: 2 },
+};
+const BAR_GAP: Record<RangeDays, number> = { 7: 8, 30: 3, 90: 1 };
+const CHART_H = 80;
+const EMPTY: ReadonlySet<string> = new Set();
+
+export function OverviewScreen(p: Props) {
+  const [range, setRange] = useState<RangeDays>(30);
+  const days = rangeDays(p.today, range);
+  const stats = p.routines.map((r) => routineStat(r, p.done.get(r.id) ?? EMPTY, days, p.today));
+  const all = overall(stats);
+  const g = GRID[range];
+  const gridW = g.cols * g.size + (g.cols - 1) * g.gap;
+  const colors = variableColors(p.dark);
+  const rangeText = sv.overview.rangeLabel(range);
+
+  return (
+    <>
+      <h1 className="h1">{sv.tabs.overview}</h1>
+
+      <div className="seg" role="group" aria-label={sv.overview.rangeAria}>
+        {RANGES.map((r) => (
+          <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}>
+            {sv.overview.ranges[r]}
+          </button>
+        ))}
+      </div>
+
+      {stats.length > 0 && (
+        <>
+          <div className="card ov-summary">
+            <div className="ov-pct">{all.pct}%</div>
+            <div className="ov-summary-text">
+              <span className="ov-summary-main">{sv.overview.overallDone(all.done, all.planned)}</span>
+              <span className="hint-13">{sv.overview.allRoutines(rangeText)}</span>
+            </div>
+          </div>
+
+          {stats.map((s) => {
+            const r = s.routine;
+            const meta: string[] = [scheduleLabel(r.days)];
+            if (r.target > 1) meta.push(sv.overview.perDay(r.target));
+            if (r.times?.length) meta.push(r.times.join(', ') + (r.time_overrides?.length ? ` (${sv.overview.otherTimes})` : ''));
+            meta.push(s.streak > 0 ? sv.overview.streakNow(s.streak) : sv.overview.noStreak);
+            if (s.best > 0) meta.push(sv.overview.best(s.best));
+            if (s.paused) meta.unshift(sv.overview.paused);
+            return (
+              <div key={r.id} className="card ov-card">
+                <div className="ov-head">
+                  <span className="ov-name">{r.name}</span>
+                  <span className="ov-count">{s.done}<span className="ov-count-of"> {sv.overview.days(s.planned)}</span></span>
+                </div>
+                <div className="ov-bar-row">
+                  <div className="bar"><div className="bar-fill" style={{ width: `${s.pct}%` }} /></div>
+                  <span className="ov-bar-pct">{s.pct}%</span>
+                </div>
+                <div className="ov-grid" role="img" aria-label={sv.overview.gridAria(r.name, s.done, s.planned)} style={{ gap: g.gap, width: gridW, maxWidth: '100%' }}>
+                  {s.dots.map((d, i) => <Dot key={i} state={d} size={g.size} radius={g.rad} />)}
+                </div>
+                <div className="ov-foot">
+                  <span className="hint-13">{meta.join(' · ')}</span>
+                  <button type="button" className="ov-link" aria-label={sv.overview.editAria(r.name)} onClick={() => p.onEditRoutine(r)}>
+                    <PencilIcon />
+                    {sv.overview.edit}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="ov-legend" aria-hidden="true">
+            <span><Dot state="done" size={10} radius={3} />{sv.overview.legendDone}</span>
+            <span><Dot state="partly" size={10} radius={3} />{sv.overview.legendPartly}</span>
+            <span><Dot state="missed" size={10} radius={3} />{sv.overview.legendMissed}</span>
+            <span><Dot state="none" size={10} radius={3} />{sv.overview.legendNone}</span>
+          </div>
+        </>
+      )}
+
+      {p.trackers.length > 0 && (
+        <section className="section">
+          <h2 className="h2">{sv.overview.trackers}</h2>
+          {p.trackers.map((t) => {
+            const vars = p.variables.filter((v) => v.tracker_id === t.id);
+            const active = vars.filter((v) => !v.archived);
+            const colorOf = (id: string | null) => {
+              const i = id === null ? -1 : active.findIndex((v) => v.id === id);
+              return i < 0 ? 'var(--line3)' : colors[i % colors.length];
+            };
+            const st = trackerStat(vars, p.entries.filter((e) => e.tracker_id === t.id), days);
+            const perDay = formatNumber(Math.round(st.perDay * 10) / 10);
+            const max = Math.max(1, st.max);
+            return (
+              <div key={t.id} className="card ov-card ov-tracker">
+                <div className="ov-head">
+                  <span className="ov-name">{t.name}</span>
+                  <span className="ov-count">{st.total}<span className="ov-count-of"> {sv.overview.logged}</span></span>
+                </div>
+                <span className="hint-13 ov-avg">{sv.overview.avg(perDay, Number.isFinite(st.gapMin) ? fmtGap(st.gapMin) : null)}</span>
+                <div className="ov-chart-wrap">
+                  <div className="ov-chart" role="group" aria-label={sv.overview.chartAria(t.name, st.total, range, perDay)} style={{ gap: BAR_GAP[range] }}>
+                    {st.bars.map((b) => {
+                      const h = Math.round((b.entries / max) * CHART_H);
+                      const occ = b.segments.reduce((a, x) => a + x.count, 0) || 1;
+                      let used = 0;
+                      const segs = b.segments.map((x, i) => {
+                        const sh = i === b.segments.length - 1 ? h - used : Math.round((x.count / occ) * h);
+                        used += sh;
+                        return <span key={x.variableId ?? 'other'} style={{ height: sh, background: colorOf(x.variableId) }} />;
+                      });
+                      return (
+                        <button key={b.day.getTime()} type="button" className="ov-bar" aria-label={sv.overview.barAria(formatShortDate(b.day), b.entries)} onClick={() => p.onOpenDay(t, b.day)}>
+                          <span className="ov-bar-stack" style={{ height: h }}>{segs}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="ov-chart-labels" aria-hidden="true">
+                    <span>{formatShortDate(days[0])}</span>
+                    <span>{sv.overview.tapHint}</span>
+                    <span>{sv.overview.today}</span>
+                  </div>
+                </div>
+                {st.vars.length > 1 || (st.vars.length === 1 && st.vars[0].variable.label !== t.name) ? (
+                  <div className="ov-breakdown">
+                    {st.vars.map((v) => {
+                      const extra = v.sum !== null
+                        ? ' · ' + (v.variable.type === 'duration' ? sv.overview.total(fmtGap(v.sum)) : formatNumber(v.sum) + (v.variable.unit ? ` ${v.variable.unit}` : ''))
+                        : v.yes !== null ? ` · ${sv.overview.yesNo(v.yes, v.no ?? 0)}` : '';
+                      return (
+                        <div key={v.variable.id} className="ov-brk-row">
+                          <span className="ov-swatch" style={{ background: colorOf(v.variable.id) }} />
+                          <span className="ov-brk-label">
+                            {v.variable.label} <b>{v.count}</b> <span className="muted">({v.pct}%){extra}</span>
+                          </span>
+                          <span className="muted ov-brk-gap">{Number.isFinite(v.gapMin) ? sv.overview.every(fmtGap(v.gapMin)) : ''}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+                <div className="ov-foot">
+                  <button type="button" className="ov-link left" aria-label={sv.overview.exportAria(t.name)} onClick={() => p.onExport(t)}>
+                    <DownloadIcon />
+                    {sv.overview.export}
+                  </button>
+                  <button type="button" className="ov-link" aria-label={sv.overview.editAria(t.name)} onClick={() => p.onEditTracker(t)}>
+                    <PencilIcon />
+                    {sv.overview.edit}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+    </>
+  );
+}
+
+function Dot({ state, size, radius }: { state: DotState; size: number; radius: number }) {
+  return <span className={`ov-dot ${state}`} style={{ width: size, height: size, borderRadius: radius, borderWidth: state === 'partly' ? (size >= 16 ? 2.5 : 1.5) : state === 'missed' ? 1.5 : 0 }} />;
+}

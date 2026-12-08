@@ -1,0 +1,188 @@
+// Overview statistics, ported from the design's Component.renderVals (stats,
+// trackerStats, meanGap, fmtGap). In the real app one entry holds all of its
+// variables (entry.vals), so "entries" here are the design's grouped events.
+
+import type { Entry, Routine, Variable } from '../db';
+import { addDays, dayKey } from './dates';
+import { bestStreak, countDone, firstCheckDay, isPausedNow, planned, streak, type SlotMap } from './routines';
+import { round2 } from './trackers';
+
+export type RangeDays = 7 | 30 | 90;
+export const RANGES: RangeDays[] = [7, 30, 90];
+
+/** The days of a range, oldest first, ending with today. */
+export function rangeDays(today: Date, r: number): Date[] {
+  const out: Date[] = [];
+  for (let i = r - 1; i >= 0; i--) out.push(addDays(today, -i));
+  return out;
+}
+
+/** "45 min", "3 h 15 min", "–" for no value. */
+export function fmtGap(min: number): string {
+  if (!Number.isFinite(min)) return '–';
+  const m = Math.round(min);
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+/** Mean minutes between consecutive times (sorted ascending); NaN for fewer than two. */
+export function meanGapMinutes(times: number[]): number {
+  return times.length > 1 ? (times[times.length - 1] - times[0]) / (times.length - 1) / 60000 : NaN;
+}
+
+// ---- Routines ----------------------------------------------------------------
+
+export type DotState = 'done' | 'partly' | 'missed' | 'none';
+
+export interface RoutineStat {
+  routine: Routine;
+  done: number; // planned days fully done
+  planned: number;
+  pct: number;
+  dots: DotState[];
+  streak: number;
+  best: number;
+  paused: boolean;
+}
+
+/**
+ * The first day a routine counts from: the day it was created, or for routines
+ * made before created_at existed, the first day anything was checked off.
+ * Days before it show as "not planned" instead of "missed".
+ */
+export function routineStart(r: Pick<Routine, 'created_at'>, done: SlotMap): Date | null {
+  if (r.created_at) {
+    const c = new Date(r.created_at);
+    return new Date(c.getFullYear(), c.getMonth(), c.getDate());
+  }
+  return firstCheckDay(done);
+}
+
+export function routineStat(r: Routine, done: SlotMap, days: Date[], today: Date): RoutineStat {
+  const start = routineStart(r, done);
+  const startKey = start ? dayKey(start) : null;
+  let p = 0;
+  let dn = 0;
+  const dots = days.map((d): DotState => {
+    const c = countDone(r, done, d);
+    const pl = planned(r, d) && (startKey === null || dayKey(d) >= startKey);
+    if (pl) {
+      p++;
+      if (c >= r.target) dn++;
+    }
+    if (c >= r.target) return 'done';
+    if (c > 0) return 'partly';
+    return pl ? 'missed' : 'none';
+  });
+  return {
+    routine: r,
+    done: dn,
+    planned: p,
+    pct: p ? Math.round((dn / p) * 100) : 0,
+    dots,
+    streak: streak(r, done, today),
+    best: bestStreak(r, done, start ?? today, today),
+    paused: isPausedNow(r),
+  };
+}
+
+/** Planned days done over all routines, as in the design's summary card. */
+export function overall(stats: RoutineStat[]): { done: number; planned: number; pct: number } {
+  const done = stats.reduce((a, s) => a + s.done, 0);
+  const plannedN = stats.reduce((a, s) => a + s.planned, 0);
+  return { done, planned: plannedN, pct: plannedN ? Math.round((done / plannedN) * 100) : 0 };
+}
+
+// ---- Trackers ----------------------------------------------------------------
+
+export interface BarSegment {
+  variableId: string | null; // null = a removed variable
+  count: number;
+}
+
+export interface DayBar {
+  day: Date;
+  entries: number;
+  segments: BarSegment[]; // in variable order; counts are variable occurrences that day
+}
+
+export interface VariableStat {
+  variable: Variable;
+  count: number; // entries containing this variable
+  pct: number; // of all entries in the range
+  gapMin: number; // mean minutes between its entries (NaN if < 2)
+  sum: number | null; // number and duration
+  yes: number | null; // binary
+  no: number | null;
+}
+
+export interface TrackerStat {
+  total: number;
+  perDay: number; // mean entries per day over the range
+  gapMin: number;
+  max: number; // most entries on one day
+  bars: DayBar[];
+  vars: VariableStat[];
+}
+
+/**
+ * Stats for one tracker over the given days. `vars` are its variables in order
+ * (archived ones included, so their entries still have a colour group);
+ * `entries` are this tracker's entries, oldest first.
+ */
+export function trackerStat(vars: Variable[], entries: Entry[], days: Date[]): TrackerStat {
+  const from = days[0].getTime();
+  const end = addDays(days[days.length - 1], 1).getTime();
+  const inRange = entries.filter((e) => {
+    const t = new Date(e.at).getTime();
+    return t >= from && t < end;
+  });
+  const active = vars.filter((v) => !v.archived);
+  const known = new Set(active.map((v) => v.id));
+
+  const byDay = new Map<string, Entry[]>();
+  for (const e of inRange) {
+    const k = dayKey(new Date(e.at));
+    const list = byDay.get(k);
+    if (list) list.push(e);
+    else byDay.set(k, [e]);
+  }
+
+  const bars = days.map((day): DayBar => {
+    const list = byDay.get(dayKey(day)) ?? [];
+    const segments: BarSegment[] = [];
+    for (const v of active) {
+      const n = list.filter((e) => v.id in e.vals).length;
+      if (n) segments.push({ variableId: v.id, count: n });
+    }
+    const other = list.reduce((a, e) => a + Object.keys(e.vals).filter((id) => !known.has(id)).length, 0);
+    if (other) segments.push({ variableId: null, count: other });
+    return { day, entries: list.length, segments };
+  });
+
+  const total = inRange.length;
+  const times = inRange.map((e) => new Date(e.at).getTime()).sort((a, b) => a - b);
+  const varStats = active.map((v): VariableStat => {
+    const mine = inRange.filter((e) => v.id in e.vals);
+    const nums = mine.map((e) => e.vals[v.id]).filter((x): x is number => typeof x === 'number');
+    const yes = mine.filter((e) => e.vals[v.id] === 'Yes').length;
+    return {
+      variable: v,
+      count: mine.length,
+      pct: total ? Math.round((mine.length / total) * 100) : 0,
+      gapMin: meanGapMinutes(mine.map((e) => new Date(e.at).getTime()).sort((a, b) => a - b)),
+      sum: v.type === 'number' || v.type === 'duration' ? round2(nums.reduce((a, x) => a + x, 0)) : null,
+      yes: v.type === 'binary' ? yes : null,
+      no: v.type === 'binary' ? mine.filter((e) => e.vals[v.id] === 'No').length : null,
+    };
+  });
+
+  return {
+    total,
+    perDay: total / days.length,
+    gapMin: meanGapMinutes(times),
+    max: Math.max(0, ...bars.map((b) => b.entries)),
+    bars,
+    vars: varStats,
+  };
+}

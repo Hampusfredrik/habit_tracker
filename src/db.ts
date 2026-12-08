@@ -30,6 +30,8 @@ export interface Routine extends SyncFields {
   time_overrides?: TimeOverride[]; // only used when times is set; missing = []
   pauses: Pause[];
   sort: number;
+  /** When the routine was made (ISO). Missing on routines made before Phase 4. */
+  created_at?: string;
 }
 
 export interface RoutineCheck extends SyncFields {

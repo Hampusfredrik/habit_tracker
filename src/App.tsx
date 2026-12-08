@@ -19,6 +19,9 @@ import { loadThemePref, resolveDark, saveThemePref, type ThemePref } from './lib
 import { DayHeader } from './components/DayHeader';
 import { EmptyState } from './components/EmptyState';
 import { SettingsScreen } from './components/SettingsScreen';
+import { OverviewScreen } from './components/OverviewScreen';
+import { ExportSheet } from './components/ExportSheet';
+import { FULL_CARD_MAX } from './components/TrackersView';
 import { TabBar } from './components/TabBar';
 
 function useSystemDark(): boolean {
@@ -78,6 +81,8 @@ export default function App() {
     { kind: 'routine'; item: Routine | null; name?: string } | { kind: 'tracker'; item: Tracker | null; name?: string } | null
   >(null);
   const switchKind = (k: Kind, name: string) => setSheet({ kind: k, item: null, name } as typeof sheet);
+  // Tracker being exported (Overview → Exportera).
+  const [exportId, setExportId] = useState<string | null>(null);
 
   // Tabs <-> location.hash (no router; reloads never 404 on GitHub Pages).
   useEffect(() => {
@@ -139,6 +144,7 @@ export default function App() {
     if (openTracker && trackers && !trackers.some((t) => t.id === openTracker)) setOpenTracker(null);
   }, [openTracker, trackers]);
   const openTrackerObj = trackers?.find((t) => t.id === openTracker);
+  const exportTracker = exportId ? trackers?.find((t) => t.id === exportId) : undefined;
   const routineCount = routines?.length ?? 0;
 
   // Week strip dots: days where every planned routine was done.
@@ -205,9 +211,25 @@ export default function App() {
         )}
         {tab === 'oversikt' && (
           <>
-            <h1 className="h1">{sv.tabs.overview}</h1>
-            {routines && routineCount + trackerCount === 0 && <EmptyState title={sv.empty.overviewTitle} body={sv.empty.overviewBody} />}
-            {routineCount + trackerCount > 0 && <div className="card note">{sv.overviewSoon}</div>}
+            {routines && trackers && routineCount + trackerCount === 0 && (
+              <>
+                <h1 className="h1">{sv.tabs.overview}</h1>
+                <EmptyState title={sv.empty.overviewTitle} body={sv.empty.overviewBody} />
+              </>
+            )}
+            {routines && doneSlots && trackers && variables && entries && routineCount + trackerCount > 0 && (
+              <OverviewScreen routines={routines} done={doneSlots} trackers={trackers} variables={variables} entries={entries}
+                today={today} dark={dark}
+                onEditRoutine={(r) => setSheet({ kind: 'routine', item: r })}
+                onEditTracker={(t) => setSheet({ kind: 'tracker', item: t })}
+                onExport={(t) => setExportId(t.id)}
+                onOpenDay={(t, day) => {
+                  setSelected(day);
+                  changeTab('trackers');
+                  const active = (variables ?? []).filter((v) => v.tracker_id === t.id && !v.archived).length;
+                  if (active > FULL_CARD_MAX) setOpenTracker(t.id);
+                }} />
+            )}
           </>
         )}
         {tab === 'installningar' && <SettingsScreen theme={theme} onTheme={chooseTheme} persisted={persisted} />}
@@ -233,6 +255,16 @@ export default function App() {
           initialName={sheet.name}
           onClose={() => setSheet(null)}
           onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('trackers'); } }}
+        />
+      )}
+      {exportTracker && (
+        <ExportSheet
+          key={exportTracker.id}
+          tracker={exportTracker}
+          variables={(variables ?? []).filter((v) => v.tracker_id === exportTracker.id)}
+          entries={(entries ?? []).filter((e) => e.tracker_id === exportTracker.id)}
+          today={today}
+          onClose={() => setExportId(null)}
         />
       )}
       {toast && (
