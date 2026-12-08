@@ -31,3 +31,9 @@ with another app, to stay within the Supabase Free plan's limit of 2 active proj
 
 - Use the project URL and publishable (anon) key of `Mindmap claude` in the client.
 - Never commit secret / service-role keys to this repository (it is public).
+
+## Deploying
+
+The owner has given standing permission: when they ask for a change or a new
+phase, commit it, push it to `main` (which deploys to GitHub Pages) and confirm
+the deploy succeeded, without asking first. Tests must pass before pushing.
