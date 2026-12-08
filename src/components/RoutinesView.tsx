@@ -4,7 +4,7 @@ import { sv } from '../i18n/sv';
 import { dayKey, isSameDay } from '../lib/dates';
 import { byFirstTime, isDone, isPausedOn, planned, scheduleLabel, slotsOf, streak, timesFor } from '../lib/routines';
 import { setSlot } from '../data/routines';
-import { CheckIcon, ClockIcon, MinusIcon, PencilIcon, ChevronDownIcon } from './Icons';
+import { CheckIcon, ClockIcon, MinusIcon, ChevronDownIcon } from './Icons';
 
 interface Props {
   routines: Routine[];
@@ -87,7 +87,6 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
                         <span className="row-name struck">{r.name}</span>
                         {n > 0 && <span className="streak on">{sv.routines.streak(n)}</span>}
                       </button>
-                      <EditButton r={r} onEdit={onEdit} hint />
                     </div>
                     {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={toggle} indent={56} />}
                   </div>
@@ -105,22 +104,11 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
             <button type="button" key={r.id} className="other-row" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
               <span className="other-name">{r.name}</span>
               <span className="other-sched">{isPausedOn(r, day) ? sv.routines.paused : scheduleLabel(r.days)}</span>
-              <span className="edit-btn" aria-hidden="true"><PencilIcon /></span>
             </button>
           ))}
         </div>
       )}
     </>
-  );
-}
-
-/** With `hint`, the row itself is already the edit button for screen readers and keyboards, so this is a mouse/touch target only. */
-function EditButton({ r, onEdit, hint }: { r: Routine; onEdit: (r: Routine) => void; hint?: boolean }) {
-  return (
-    <button type="button" className="edit-btn" onClick={() => onEdit(r)}
-      {...(hint ? { tabIndex: -1, 'aria-hidden': true } : { 'aria-label': sv.routines.ariaEdit(r.name) })}>
-      <PencilIcon />
-    </button>
   );
 }
 
@@ -203,7 +191,6 @@ function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit }: Row
             <MinusIcon />
           </button>
         )}
-        <EditButton r={r} onEdit={onEdit} hint />
       </div>
       {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={onToggle} indent={60} />}
     </div>
