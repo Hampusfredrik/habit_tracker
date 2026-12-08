@@ -8,8 +8,6 @@ interface Props {
   today: Date;
   selected: Date;
   onSelect: (d: Date) => void;
-  editMode: boolean;
-  onToggleEdit: () => void;
   addLabel: string;
   onAdd: () => void;
   doneDays?: Set<string>;
@@ -26,9 +24,6 @@ export function DayHeader(p: Props) {
           <h1 className="h1">{isToday ? sv.header.today : capitalize(formatWeekday(p.selected))}</h1>
         </div>
         <div className="hdr-actions">
-          <button type="button" className="btn-pill" aria-pressed={p.editMode} onClick={p.onToggleEdit}>
-            {p.editMode ? sv.header.done : sv.header.edit}
-          </button>
           <button type="button" className="btn-add" aria-label={p.addLabel} onClick={p.onAdd}>
             <PlusIcon />
           </button>

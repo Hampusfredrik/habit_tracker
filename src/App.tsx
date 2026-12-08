@@ -59,7 +59,6 @@ export default function App() {
   const dark = resolveDark(theme, systemDark);
   const today = useToday();
   const [selected, setSelected] = useState<Date>(today);
-  const [editMode, setEditMode] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const routines = useRoutines();
@@ -88,7 +87,6 @@ export default function App() {
   }, []);
   const changeTab = useCallback((t: Tab) => {
     setTab(t);
-    setEditMode(false);
     setOpenTracker(null);
     const h = t === DEFAULT_TAB && !location.hash ? '' : hashForTab(t);
     if (h && location.hash !== h) history.replaceState(null, '', h);
@@ -162,15 +160,13 @@ export default function App() {
               today={today}
               selected={selected}
               onSelect={setSelected}
-              editMode={editMode}
-              onToggleEdit={() => setEditMode((e) => !e)}
               addLabel={sv.header.addRoutine}
               onAdd={() => setSheet({ kind: 'routine', item: null })}
               doneDays={doneDays}
             />
             {routines && routineCount === 0 && <EmptyState title={sv.empty.routinesTitle} body={sv.empty.routinesBody} />}
             {routines && doneSlots && routineCount > 0 && (
-              <RoutinesView routines={routines} done={doneSlots} selected={selected} today={today} editMode={editMode} onEdit={(r) => setSheet({ kind: 'routine', item: r })} />
+              <RoutinesView routines={routines} done={doneSlots} selected={selected} today={today} onEdit={(r) => setSheet({ kind: 'routine', item: r })} />
             )}
           </>
         )}
@@ -184,12 +180,7 @@ export default function App() {
                     {sv.trackers.back}
                   </button>
                   <span className="kicker">{formatLongDate(selected)}</span>
-                  <div className="hdr">
-                    <h1 className="h1">{openTrackerObj.name}</h1>
-                    <button type="button" className="btn-pill" aria-pressed={editMode} onClick={() => setEditMode((e) => !e)}>
-                      {editMode ? sv.header.done : sv.header.edit}
-                    </button>
-                  </div>
+                  <h1 className="h1">{openTrackerObj.name}</h1>
                 </div>
                 <WeekStrip today={today} selected={selected} onSelect={setSelected} doneDays={doneDays} />
               </>
@@ -199,8 +190,6 @@ export default function App() {
                 today={today}
                 selected={selected}
                 onSelect={setSelected}
-                editMode={editMode}
-                onToggleEdit={() => setEditMode((e) => !e)}
                 addLabel={sv.header.addTracker}
                 onAdd={() => setSheet({ kind: 'tracker', item: null })}
                 doneDays={doneDays}
@@ -208,8 +197,8 @@ export default function App() {
             )}
             {trackers && variables && entries && trackerCount > 0 && (
               <TrackersView trackers={trackers} variables={variables} entries={entries} timers={timers} selected={selected} now={now}
-                dark={dark} editMode={editMode} openId={openTrackerObj ? openTrackerObj.id : null}
-                onOpen={(id) => { setOpenTracker(id); setEditMode(false); }} onEdit={(t) => setSheet({ kind: 'tracker', item: t })} />
+                dark={dark} openId={openTrackerObj ? openTrackerObj.id : null}
+                onOpen={(id) => setOpenTracker(id)} onEdit={(t) => setSheet({ kind: 'tracker', item: t })} />
             )}
             {trackers && trackerCount === 0 && <EmptyState title={sv.empty.trackersTitle} body={sv.empty.trackersBody} />}
           </>

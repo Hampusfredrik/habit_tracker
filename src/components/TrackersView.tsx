@@ -11,7 +11,6 @@ interface Props {
   selected: Date;
   now: number;
   dark: boolean;
-  editMode: boolean;
   /** Id of the tracker shown on its own screen, or null for the list. */
   openId: string | null;
   onOpen: (id: string) => void;
@@ -42,10 +41,10 @@ export function TrackersView(p: Props) {
       {list.map((t) => {
         const data = buildTrackerData(t, p.variables, p.entries, p.dark);
         if (!p.openId && data.vars.length > FULL_CARD_MAX) {
-          return <TrackerCompactCard key={t.id} {...data} selected={p.selected} now={p.now} onOpen={() => p.onOpen(t.id)} />;
+          return <TrackerCompactCard key={t.id} {...data} selected={p.selected} now={p.now} onOpen={() => p.onOpen(t.id)} onEdit={() => p.onEdit(t)} />;
         }
         return (
-          <TrackerCard key={t.id} {...data} selected={p.selected} now={p.now} timers={p.timers} editMode={p.editMode} onEdit={() => p.onEdit(t)} />
+          <TrackerCard key={t.id} {...data} selected={p.selected} now={p.now} timers={p.timers} onEdit={() => p.onEdit(t)} />
         );
       })}
     </div>

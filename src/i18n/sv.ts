@@ -12,8 +12,6 @@ export const sv = {
 
   header: {
     today: 'Idag',
-    edit: 'Redigera',
-    done: 'Klart',
     addRoutine: 'Lägg till vana',
     addTracker: 'Ny tracker',
     weekAria: 'Välj dag',

@@ -20,7 +20,6 @@ interface Props extends TrackerData {
   selected: Date;
   now: number;
   timers: Timers;
-  editMode: boolean;
   onEdit: () => void;
 }
 
@@ -147,9 +146,7 @@ export function TrackerCard(p: Props) {
             <span className="tc-num">{day.length}</span>
             <span className="tc-day">{isToday ? sv.trackers.today : sv.trackers.thisDay}</span>
           </div>
-          {p.editMode && (
-            <button type="button" className="icon-btn accent tc-edit" aria-label={sv.trackers.editAria(tr.name)} onClick={p.onEdit}><PencilIcon /></button>
-          )}
+          <button type="button" className="edit-btn tc-edit" aria-label={sv.trackers.editAria(tr.name)} onClick={p.onEdit}><PencilIcon /></button>
         </div>
       </div>
 
@@ -369,11 +366,12 @@ export function TrackerCard(p: Props) {
 }
 
 /** Compact card for trackers with more than three variables. */
-export function TrackerCompactCard(p: TrackerData & { selected: Date; now: number; onOpen: () => void }) {
+export function TrackerCompactCard(p: TrackerData & { selected: Date; now: number; onOpen: () => void; onEdit: () => void }) {
   const day = dayEntries(p.entries, p.selected);
   const isToday = isSameDay(p.selected, new Date(p.now));
   return (
-    <button type="button" className="card tracker-compact" aria-label={sv.trackers.openAria(p.tracker.name)} onClick={p.onOpen}>
+    <div className="card tracker-compact-wrap">
+    <button type="button" className="tracker-compact" aria-label={sv.trackers.openAria(p.tracker.name)} onClick={p.onOpen}>
       <span className="tc-title grow">
         <span className="tc-name">{p.tracker.name}</span>
         <span className="tc-last">{lastLabelFor(p, p.selected, p.now)}</span>
@@ -386,6 +384,8 @@ export function TrackerCompactCard(p: TrackerData & { selected: Date; now: numbe
       </span>
       <span className="chev"><ChevronRightIcon /></span>
     </button>
+    <button type="button" className="edit-btn" aria-label={sv.trackers.editAria(p.tracker.name)} onClick={p.onEdit}><PencilIcon /></button>
+    </div>
   );
 }
 

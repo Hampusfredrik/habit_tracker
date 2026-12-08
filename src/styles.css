@@ -190,9 +190,14 @@ button{cursor:pointer}
 .tc-count{flex:none;display:flex;flex-direction:column;align-items:flex-end}
 .tc-num{font-size:24px;font-weight:700;line-height:1}
 .tc-day{font-size:12px;color:var(--muted)}
-.tc-edit{margin:-8px -8px 0 0}
+.tc-edit{margin:-10px -10px 0 0}
+/* Edit pencil, always at the far right of a routine or tracker (44 px tap area). */
+.edit-btn{flex:none;width:44px;height:44px;border:none;border-radius:22px;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.edit-btn:active{background:var(--fill)}
+.tracker-compact-wrap{display:flex;align-items:center;gap:4px;padding:8px 6px 8px 16px}
+.tracker-compact-wrap .tracker-compact{flex:1;min-width:0;padding:8px 0;background:none}
 .tc-spacer{height:10px}
-.tracker-compact{width:100%;border:none;display:flex;align-items:center;gap:12px;text-align:left;color:var(--ink)}
+.tracker-compact{width:100%;border:none;background:none;display:flex;align-items:center;gap:12px;text-align:left;color:var(--ink)}
 .tracker-compact .chev{flex:none;color:var(--muted);display:flex}
 .swatches{display:flex;flex-wrap:wrap;gap:4px}
 .swatch{width:10px;height:10px;border-radius:3px}

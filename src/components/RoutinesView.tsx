@@ -11,13 +11,12 @@ interface Props {
   done: Map<string, Set<string>>;
   selected: Date;
   today: Date;
-  editMode: boolean;
   onEdit: (r: Routine) => void;
 }
 
 const EMPTY: ReadonlySet<string> = new Set();
 
-export function RoutinesView({ routines, done, selected, today, editMode, onEdit }: Props) {
+export function RoutinesView({ routines, done, selected, today, onEdit }: Props) {
   const [showFinished, setShowFinished] = useState(true);
   const day = dayKey(selected);
   const isToday = isSameDay(selected, today);
@@ -46,7 +45,7 @@ export function RoutinesView({ routines, done, selected, today, editMode, onEdit
       <div className="stack">
         {active.map((r) => (
           <RoutineRow key={r.id} r={r} times={timesFor(r, selected)} slots={slotsOf(r, slotsFor(r), selected)} streakN={streak(r, slotsFor(r), selected)}
-            isToday={isToday} editMode={editMode} onToggle={toggle} onEdit={onEdit} />
+            isToday={isToday} onToggle={toggle} onEdit={onEdit} />
         ))}
         {plannedList.length === 0 && <div className="card note">{sv.routines.nothingPlanned}</div>}
         {plannedList.length > 0 && active.length === 0 && (
@@ -86,7 +85,7 @@ export function RoutinesView({ routines, done, selected, today, editMode, onEdit
                         <span className="row-name struck">{r.name}</span>
                         {n > 0 && <span className="streak on">{sv.routines.streak(n)}</span>}
                       </button>
-                      {editMode && <EditButton r={r} onEdit={onEdit} />}
+                      <EditButton r={r} onEdit={onEdit} />
                     </div>
                     {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={toggle} indent={56} />}
                   </div>
@@ -104,7 +103,7 @@ export function RoutinesView({ routines, done, selected, today, editMode, onEdit
             <div key={r.id} className="other-row">
               <span className="other-name">{r.name}</span>
               <span className="other-sched">{isPausedOn(r, day) ? sv.routines.paused : scheduleLabel(r.days)}</span>
-              {editMode && <EditButton r={r} onEdit={onEdit} />}
+              <EditButton r={r} onEdit={onEdit} />
             </div>
           ))}
         </div>
@@ -115,7 +114,7 @@ export function RoutinesView({ routines, done, selected, today, editMode, onEdit
 
 function EditButton({ r, onEdit }: { r: Routine; onEdit: (r: Routine) => void }) {
   return (
-    <button type="button" className="icon-btn accent" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
+    <button type="button" className="edit-btn" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
       <PencilIcon />
     </button>
   );
@@ -143,12 +142,11 @@ interface RowProps {
   slots: boolean[];
   streakN: number;
   isToday: boolean;
-  editMode: boolean;
   onToggle: (r: Routine, slot: number, on: boolean) => void;
   onEdit: (r: Routine) => void;
 }
 
-function RoutineRow({ r, times, slots, streakN, isToday, editMode, onToggle, onEdit }: RowProps) {
+function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit }: RowProps) {
   const c = slots.filter(Boolean).length;
   const done = c >= r.target;
   const multi = r.target > 1;
@@ -193,13 +191,13 @@ function RoutineRow({ r, times, slots, streakN, isToday, editMode, onToggle, onE
           </span>
           {streakN > 0 && <span className={'streak' + (done ? ' on' : '')}>{sv.routines.streak(streakN)}</span>}
         </button>
-        {editMode && <EditButton r={r} onEdit={onEdit} />}
         {showPips && c > 0 && (
           <button type="button" className="icon-btn outline" aria-label={sv.routines.ariaMinus(r.name)}
             onClick={() => { const i = slots.lastIndexOf(true); if (i >= 0) onToggle(r, i, false); }}>
             <MinusIcon />
           </button>
         )}
+        <EditButton r={r} onEdit={onEdit} />
       </div>
       {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={onToggle} indent={60} />}
     </div>
