@@ -1,0 +1,156 @@
+// Routine logic, ported from the design's Component class (planned, slotsOf,
+// streak, bestStreak, schedLabel, laterTime, resizeTimes, pause handling).
+// Days are local calendar dates as 'YYYY-MM-DD' strings, so they compare
+// correctly with < and >.
+
+import type { Pause, Routine } from '../db';
+import { addDays, dayKey, weekdayIndex } from './dates';
+import { sv } from '../i18n/sv';
+
+export type RoutineLike = Pick<Routine, 'days' | 'target' | 'pauses'>;
+
+/** Map of `${day}|${slot}` → done, for one routine. */
+export type SlotMap = ReadonlySet<string>;
+
+export const slotKey = (day: string, slot: number) => `${day}|${slot}`;
+
+/** Parse 'YYYY-MM-DD' as a local date. */
+export function parseDay(key: string): Date {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function isPausedOn(r: Pick<Routine, 'pauses'>, day: string): boolean {
+  return (r.pauses ?? []).some((p) => day >= p.from && (p.to === null || day <= p.to));
+}
+
+export function isPausedNow(r: Pick<Routine, 'pauses'>): boolean {
+  return (r.pauses ?? []).some((p) => p.to === null);
+}
+
+/** Planned = on one of the routine's weekdays and not paused. */
+export function planned(r: RoutineLike, d: Date): boolean {
+  if (!r.days.includes(weekdayIndex(d))) return false;
+  return !isPausedOn(r, dayKey(d));
+}
+
+/** Slot states for a day, always `target` long. */
+export function slotsOf(r: RoutineLike, done: SlotMap, d: Date): boolean[] {
+  const k = dayKey(d);
+  return Array.from({ length: r.target }, (_, i) => done.has(slotKey(k, i)));
+}
+
+export function countDone(r: RoutineLike, done: SlotMap, d: Date): number {
+  return slotsOf(r, done, d).filter(Boolean).length;
+}
+
+export function isDone(r: RoutineLike, done: SlotMap, d: Date): boolean {
+  return countDone(r, done, d) >= r.target;
+}
+
+/**
+ * Current streak as seen from `from`: consecutive planned days that were done.
+ * If `from` itself isn't done yet, counting starts the day before, so an
+ * unfinished today doesn't break the streak. Unplanned (and paused) days are skipped.
+ */
+export function streak(r: RoutineLike, done: SlotMap, from: Date, maxDays = 800): number {
+  let d = from;
+  if (!isDone(r, done, d)) d = addDays(d, -1);
+  let n = 0;
+  for (let i = 0; i < maxDays; i++) {
+    if (planned(r, d)) {
+      if (isDone(r, done, d)) n++;
+      else break;
+    }
+    d = addDays(d, -1);
+  }
+  return n;
+}
+
+/**
+ * Longest run of done planned days between `start` and `today` (inclusive).
+ * Today being unfinished does not end a run (it may still be completed).
+ */
+export function bestStreak(r: RoutineLike, done: SlotMap, start: Date, today: Date): number {
+  let run = 0;
+  let best = 0;
+  for (let d = start; d <= today; d = addDays(d, 1)) {
+    if (!planned(r, d)) continue;
+    if (isDone(r, done, d)) {
+      run++;
+      if (run > best) best = run;
+    } else if (dayKey(d) !== dayKey(today)) {
+      run = 0;
+    }
+  }
+  return best;
+}
+
+/** Earliest day with any check, as a Date, or null. */
+export function firstCheckDay(done: SlotMap): Date | null {
+  let min: string | null = null;
+  for (const k of done) {
+    const day = k.slice(0, 10);
+    if (min === null || day < min) min = day;
+  }
+  return min ? parseDay(min) : null;
+}
+
+/** "Varje dag", "Vardagar", "Helger" or "mån · ons · fre". */
+export function scheduleLabel(days: number[]): string {
+  const sorted = [...days].sort((a, b) => a - b);
+  const s = sorted.join(',');
+  if (s === '0,1,2,3,4,5,6') return sv.routines.everyDay;
+  if (s === '0,1,2,3,4') return sv.routines.weekdays;
+  if (s === '5,6') return sv.routines.weekends;
+  return sorted.map((i) => sv.routines.shortDays[i]).join(' · ');
+}
+
+/** Default for a new time field: 4 hours after the previous one. */
+export function laterTime(t: string | undefined): string {
+  const [hh, mm] = (t || '08:00').split(':');
+  const h = (parseInt(hh, 10) + 4) % 24;
+  return `${String(h).padStart(2, '0')}:${mm || '00'}`;
+}
+
+export function resizeTimes(times: string[], n: number): string[] {
+  const out = times.slice(0, n);
+  while (out.length < n) out.push(out.length ? laterTime(out[out.length - 1]) : '08:00');
+  return out;
+}
+
+/** Sort for the day list: routines with a time first, by time; others keep their order. */
+export function byFirstTime(a: Pick<Routine, 'times' | 'sort'>, b: Pick<Routine, 'times' | 'sort'>): number {
+  const ta = a.times?.[0] || null;
+  const tb = b.times?.[0] || null;
+  if (ta && tb && ta !== tb) return ta < tb ? -1 : 1;
+  if (ta && !tb) return -1;
+  if (tb && !ta) return 1;
+  return a.sort - b.sort;
+}
+
+/**
+ * Apply a pause switch change. Pausing opens an interval from today.
+ * Unpausing ends the open interval yesterday, so today counts again; an
+ * interval that would end before it started (paused and unpaused the same day)
+ * is dropped.
+ */
+export function applyPause(pauses: Pause[], paused: boolean, today: Date): Pause[] {
+  const t = dayKey(today);
+  const y = dayKey(addDays(today, -1));
+  const wasPaused = pauses.some((p) => p.to === null);
+  let out = pauses.map((p) => ({ ...p }));
+  if (paused && !wasPaused) out.push({ from: t, to: null });
+  if (!paused && wasPaused) {
+    out = out.map((p) => (p.to === null ? { ...p, to: y } : p)).filter((p) => p.to === null || p.to >= p.from);
+  }
+  return out;
+}
+
+/** Swedish ordinal for time-field labels: 1:a, 2:a, 3:e … 11:e, 12:e, 21:a. */
+export function ordinal(n: number): string {
+  const last2 = n % 100;
+  const last = n % 10;
+  const a = (last === 1 || last === 2) && last2 !== 11 && last2 !== 12;
+  return `${n}:${a ? 'a' : 'e'}`;
+}

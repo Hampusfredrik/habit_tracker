@@ -1,0 +1,206 @@
+import { useState } from 'react';
+import type { Routine } from '../db';
+import { sv } from '../i18n/sv';
+import { dayKey, isSameDay } from '../lib/dates';
+import { byFirstTime, isDone, isPausedOn, planned, scheduleLabel, slotsOf, streak } from '../lib/routines';
+import { setSlot } from '../data/routines';
+import { CheckIcon, ClockIcon, MinusIcon, PencilIcon, ChevronDownIcon } from './Icons';
+
+interface Props {
+  routines: Routine[];
+  done: Map<string, Set<string>>;
+  selected: Date;
+  today: Date;
+  editMode: boolean;
+  onEdit: (r: Routine) => void;
+}
+
+const EMPTY: ReadonlySet<string> = new Set();
+
+export function RoutinesView({ routines, done, selected, today, editMode, onEdit }: Props) {
+  const [showFinished, setShowFinished] = useState(true);
+  const day = dayKey(selected);
+  const isToday = isSameDay(selected, today);
+  const slotsFor = (r: Routine) => done.get(r.id) ?? EMPTY;
+
+  const plannedList = routines.filter((r) => planned(r, selected)).sort(byFirstTime);
+  const active = plannedList.filter((r) => !isDone(r, slotsFor(r), selected));
+  const finished = plannedList.filter((r) => isDone(r, slotsFor(r), selected));
+  const others = routines.filter((r) => !planned(r, selected));
+  const pct = plannedList.length ? Math.round((finished.length / plannedList.length) * 100) : 0;
+
+  const toggle = (r: Routine, slot: number, on: boolean) => void setSlot(r.id, day, slot, on);
+
+  return (
+    <>
+      {plannedList.length > 0 && (
+        <div className="progress">
+          <div className="progress-top">
+            <span className="progress-label">{sv.routines.progress(finished.length, plannedList.length)}</span>
+            <span className="progress-pct">{pct}%</span>
+          </div>
+          <div className="bar"><div className="bar-fill" style={{ width: `${pct}%` }} /></div>
+        </div>
+      )}
+
+      <div className="stack">
+        {active.map((r) => (
+          <RoutineRow key={r.id} r={r} slots={slotsOf(r, slotsFor(r), selected)} streakN={streak(r, slotsFor(r), selected)}
+            isToday={isToday} editMode={editMode} onToggle={toggle} onEdit={onEdit} />
+        ))}
+        {plannedList.length === 0 && <div className="card note">{sv.routines.nothingPlanned}</div>}
+        {plannedList.length > 0 && active.length === 0 && (
+          <div className="card all-done">
+            <span className="all-done-icon"><CheckIcon size={24} /></span>
+            <span className="empty-title">{sv.routines.allDone}</span>
+          </div>
+        )}
+      </div>
+
+      {finished.length > 0 && (
+        <div className="section">
+          <button type="button" className="disclosure" aria-expanded={showFinished} onClick={() => setShowFinished((v) => !v)}>
+            <span className="disclosure-title">
+              {sv.routines.doneSection}
+              <span className="count-badge">{finished.length}</span>
+            </span>
+            <span className="disclosure-action">
+              {showFinished ? sv.routines.hide : sv.routines.show}
+              <ChevronDownIcon rotate={showFinished ? 180 : 0} />
+            </span>
+          </button>
+          {showFinished && (
+            <div className="stack-tight">
+              {finished.map((r) => {
+                const slots = slotsOf(r, slotsFor(r), selected);
+                const n = streak(r, slotsFor(r), selected);
+                const multi = r.target > 1;
+                const hasChips = multi && !!r.times?.length;
+                return (
+                  <div key={r.id} className="card row-card">
+                    <div className="row-main">
+                      <button type="button" className="row-btn finished" aria-label={multi ? sv.routines.ariaUndoLast(r.name) : sv.routines.ariaDone(r.name)}
+                        onClick={() => { const i = slots.lastIndexOf(true); if (i >= 0) toggle(r, i, false); }}>
+                        <span className="box small on"><CheckIcon size={16} color="var(--on-accent)" /></span>
+                        <span className="row-name struck">{r.name}</span>
+                        {n > 0 && <span className="streak on">{sv.routines.streak(n)}</span>}
+                      </button>
+                      {editMode && <EditButton r={r} onEdit={onEdit} />}
+                    </div>
+                    {hasChips && <TimeChips r={r} slots={slots} onToggle={toggle} indent={56} />}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {others.length > 0 && (
+        <div className="section">
+          <h2 className="h2">{sv.routines.notPlanned}</h2>
+          {others.map((r) => (
+            <div key={r.id} className="other-row">
+              <span className="other-name">{r.name}</span>
+              <span className="other-sched">{isPausedOn(r, day) ? sv.routines.paused : scheduleLabel(r.days)}</span>
+              {editMode && <EditButton r={r} onEdit={onEdit} />}
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function EditButton({ r, onEdit }: { r: Routine; onEdit: (r: Routine) => void }) {
+  return (
+    <button type="button" className="icon-btn accent" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
+      <PencilIcon />
+    </button>
+  );
+}
+
+function TimeChips({ r, slots, onToggle, indent }: { r: Routine; slots: boolean[]; onToggle: (r: Routine, i: number, on: boolean) => void; indent: number }) {
+  return (
+    <div className="chips" role="group" aria-label={sv.routines.ariaChips(r.name)} style={{ paddingLeft: indent }}>
+      {slots.map((on, i) => {
+        const label = r.times?.[i] || '–';
+        return (
+          <button key={i} type="button" className="chip" aria-pressed={on} aria-label={sv.routines.ariaChip(label, on)} onClick={() => onToggle(r, i, !on)}>
+            {on && <CheckIcon size={14} />}
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface RowProps {
+  r: Routine;
+  slots: boolean[];
+  streakN: number;
+  isToday: boolean;
+  editMode: boolean;
+  onToggle: (r: Routine, slot: number, on: boolean) => void;
+  onEdit: (r: Routine) => void;
+}
+
+function RoutineRow({ r, slots, streakN, isToday, editMode, onToggle, onEdit }: RowProps) {
+  const c = slots.filter(Boolean).length;
+  const done = c >= r.target;
+  const multi = r.target > 1;
+  const times = r.times?.length ? r.times : null;
+  const hasChips = multi && !!times;
+  const showPips = multi && !times;
+
+  const tap = () => {
+    if (multi) {
+      const i = slots.indexOf(false);
+      if (i >= 0) onToggle(r, i, true);
+    } else onToggle(r, 0, !done);
+  };
+
+  return (
+    <div className="card row-card">
+      <div className="row-main">
+        <button type="button" className="row-btn" onClick={tap}
+          aria-label={multi ? sv.routines.ariaMulti(r.name, c, r.target, done) : done ? sv.routines.ariaDone(r.name) : sv.routines.ariaNotDone(r.name)}>
+          <span className={'box' + (done ? ' on' : c > 0 ? ' partial' : '')}>
+            {done ? <CheckIcon size={18} color="var(--on-accent)" /> : multi && c > 0 ? <span className="box-num">{c}</span> : null}
+          </span>
+          <span className="row-text">
+            <span className="row-name">{r.name}</span>
+            <span className="row-sub">
+              {!multi && times && (
+                <>
+                  <span className="row-time"><ClockIcon />{times[0]}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span>{scheduleLabel(r.days)}</span>
+            </span>
+            {hasChips && <span className="row-count">{sv.routines.countOf(c, r.target, isToday)}</span>}
+            {showPips && (
+              <span className="pips-row">
+                <span className="pips" aria-hidden="true">
+                  {slots.map((on, i) => <span key={i} className={'pip' + (on ? ' on' : '')} />)}
+                </span>
+                <span className="row-count">{sv.routines.countOf(c, r.target, isToday)}</span>
+              </span>
+            )}
+          </span>
+          {streakN > 0 && <span className={'streak' + (done ? ' on' : '')}>{sv.routines.streak(streakN)}</span>}
+        </button>
+        {editMode && <EditButton r={r} onEdit={onEdit} />}
+        {showPips && c > 0 && (
+          <button type="button" className="icon-btn outline" aria-label={sv.routines.ariaMinus(r.name)}
+            onClick={() => { const i = slots.lastIndexOf(true); if (i >= 0) onToggle(r, i, false); }}>
+            <MinusIcon />
+          </button>
+        )}
+      </div>
+      {hasChips && <TimeChips r={r} slots={slots} onToggle={onToggle} indent={60} />}
+    </div>
+  );
+}

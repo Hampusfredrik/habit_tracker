@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { sv } from './i18n/sv';
 import { db, requestPersistence } from './db';
-import { startOfDay } from './lib/dates';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { Routine } from './db';
+import { dayKey, lastSevenDays, startOfDay } from './lib/dates';
+import { isDone, planned } from './lib/routines';
+import { useDoneSlots, useRoutines } from './data/routines';
+import { RoutinesView } from './components/RoutinesView';
+import { RoutineSheet } from './components/RoutineSheet';
 import { DEFAULT_TAB, hashForTab, tabFromHash, type Tab } from './lib/nav';
 import { loadThemePref, resolveDark, saveThemePref, type ThemePref } from './lib/theme';
 import { DayHeader } from './components/DayHeader';
@@ -50,7 +56,11 @@ export default function App() {
   const [editMode, setEditMode] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
-  const [counts, setCounts] = useState({ routines: 0, trackers: 0 });
+  const routines = useRoutines();
+  const doneSlots = useDoneSlots();
+  const trackerCount = useLiveQuery(() => db.trackers.filter((x) => !x.deleted_at).count(), []) ?? 0;
+  // Sheet: undefined = closed, null = new routine, Routine = editing.
+  const [sheet, setSheet] = useState<Routine | null | undefined>(undefined);
 
   // Tabs <-> location.hash (no router; reloads never 404 on GitHub Pages).
   useEffect(() => {
@@ -89,14 +99,7 @@ export default function App() {
     let alive = true;
     (async () => {
       const p = await requestPersistence();
-      const [r, t] = await Promise.all([
-        db.routines.filter((x) => !x.deleted_at).count(),
-        db.trackers.filter((x) => !x.deleted_at).count(),
-      ]);
-      if (alive) {
-        setPersisted(p);
-        setCounts({ routines: r, trackers: t });
-      }
+      if (alive) setPersisted(p);
     })().catch(() => alive && setPersisted(false));
     return () => {
       alive = false;
@@ -114,7 +117,17 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const onAdd = () => setToast(sv.comingSoon);
+  const onAddTracker = () => setToast(sv.comingSoon);
+  const routineCount = routines?.length ?? 0;
+
+  // Week strip dots: days where every planned routine was done.
+  const doneDays = new Set<string>();
+  if (routines && doneSlots) {
+    for (const d of lastSevenDays(today)) {
+      const p = routines.filter((r) => planned(r, d));
+      if (p.length && p.every((r) => isDone(r, doneSlots.get(r.id) ?? new Set(), d))) doneDays.add(dayKey(d));
+    }
+  }
 
   return (
     <div className="app">
@@ -129,9 +142,13 @@ export default function App() {
               editMode={editMode}
               onToggleEdit={() => setEditMode((e) => !e)}
               addLabel={sv.header.addRoutine}
-              onAdd={onAdd}
+              onAdd={() => setSheet(null)}
+              doneDays={doneDays}
             />
-            {counts.routines === 0 && <EmptyState title={sv.empty.routinesTitle} body={sv.empty.routinesBody} />}
+            {routines && routineCount === 0 && <EmptyState title={sv.empty.routinesTitle} body={sv.empty.routinesBody} />}
+            {routines && doneSlots && routineCount > 0 && (
+              <RoutinesView routines={routines} done={doneSlots} selected={selected} today={today} editMode={editMode} onEdit={(r) => setSheet(r)} />
+            )}
           </>
         )}
         {tab === 'loggar' && (
@@ -144,20 +161,30 @@ export default function App() {
               editMode={editMode}
               onToggleEdit={() => setEditMode((e) => !e)}
               addLabel={sv.header.addTracker}
-              onAdd={onAdd}
+              onAdd={onAddTracker}
+              doneDays={doneDays}
             />
-            {counts.trackers === 0 && <EmptyState title={sv.empty.trackersTitle} body={sv.empty.trackersBody} />}
+            {trackerCount === 0 && <EmptyState title={sv.empty.trackersTitle} body={sv.empty.trackersBody} />}
           </>
         )}
         {tab === 'oversikt' && (
           <>
             <h1 className="h1">{sv.tabs.overview}</h1>
-            {counts.routines + counts.trackers === 0 && <EmptyState title={sv.empty.overviewTitle} body={sv.empty.overviewBody} />}
+            {routines && routineCount + trackerCount === 0 && <EmptyState title={sv.empty.overviewTitle} body={sv.empty.overviewBody} />}
+            {routineCount + trackerCount > 0 && <div className="card note">{sv.overviewSoon}</div>}
           </>
         )}
         {tab === 'installningar' && <SettingsScreen theme={theme} onTheme={chooseTheme} persisted={persisted} />}
       </main>
       <TabBar current={tab} onChange={changeTab} />
+      {sheet !== undefined && (
+        <RoutineSheet
+          routine={sheet}
+          today={today}
+          onClose={() => setSheet(undefined)}
+          onSaved={(_, isNew) => isNew && setSelected(today)}
+        />
+      )}
       {toast && (
         <div className="toast" role="status">
           {toast}
