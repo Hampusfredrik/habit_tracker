@@ -35,3 +35,21 @@ export const SmallPlusIcon = () => (
 export const ChevronDownIcon = ({ rotate = 0 }: { rotate?: number }) => (
   <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2.4" {...base} style={{ transform: `rotate(${rotate}deg)`, transition: 'transform .15s' }}><path d="M6 9l6 6 6-6" /></svg>
 );
+export const TimerIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2.4" {...base}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" /></svg>
+);
+export const StopIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+);
+export const ChevronRightIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2.4" {...base}><path d="M9 5l7 7-7 7" /></svg>
+);
+export const ChevronLeftIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth="2.4" {...base}><path d="M15 5l-7 7 7 7" /></svg>
+);
+export const CloseIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2.4" {...base}><path d="M6 6l12 12M18 6L6 18" /></svg>
+);
+export const SlidersIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2.2" {...base}><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+);

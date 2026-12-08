@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { sv } from './i18n/sv';
-import { db, requestPersistence } from './db';
-import { useLiveQuery } from 'dexie-react-hooks';
-import type { Routine } from './db';
-import { dayKey, lastSevenDays, startOfDay } from './lib/dates';
+import { requestPersistence } from './db';
+import type { Routine, Tracker } from './db';
+import { dayKey, formatLongDate, lastSevenDays, startOfDay } from './lib/dates';
+import { useEntries, useTimers, useTrackers, useVariables } from './data/trackers';
+import { useNow } from './lib/useNow';
+import { TrackersView } from './components/TrackersView';
+import { TrackerSheet } from './components/TrackerSheet';
+import { WeekStrip } from './components/WeekStrip';
+import { ChevronLeftIcon } from './components/Icons';
+import type { Kind } from './components/KindPicker';
 import { isDone, planned } from './lib/routines';
 import { useDoneSlots, useRoutines } from './data/routines';
 import { RoutinesView } from './components/RoutinesView';
@@ -58,9 +64,21 @@ export default function App() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const routines = useRoutines();
   const doneSlots = useDoneSlots();
-  const trackerCount = useLiveQuery(() => db.trackers.filter((x) => !x.deleted_at).count(), []) ?? 0;
-  // Sheet: undefined = closed, null = new routine, Routine = editing.
-  const [sheet, setSheet] = useState<Routine | null | undefined>(undefined);
+  const trackers = useTrackers();
+  const variables = useVariables();
+  const entries = useEntries();
+  const timers = useTimers() ?? {};
+  const trackerCount = trackers?.length ?? 0;
+  const anyTimer = Object.keys(timers).length > 0;
+  // Tick every second while a timer runs (elapsed time), otherwise every 30 s ("2 min sedan").
+  const now = useNow(anyTimer ? 1000 : 30_000);
+  // Tracker shown on its own screen (trackers with more than 3 variables).
+  const [openTracker, setOpenTracker] = useState<string | null>(null);
+  // Add/edit sheet. item null = new.
+  const [sheet, setSheet] = useState<
+    { kind: 'routine'; item: Routine | null; name?: string } | { kind: 'tracker'; item: Tracker | null; name?: string } | null
+  >(null);
+  const switchKind = (k: Kind, name: string) => setSheet({ kind: k, item: null, name } as typeof sheet);
 
   // Tabs <-> location.hash (no router; reloads never 404 on GitHub Pages).
   useEffect(() => {
@@ -71,6 +89,7 @@ export default function App() {
   const changeTab = useCallback((t: Tab) => {
     setTab(t);
     setEditMode(false);
+    setOpenTracker(null);
     const h = t === DEFAULT_TAB && !location.hash ? '' : hashForTab(t);
     if (h && location.hash !== h) history.replaceState(null, '', h);
   }, []);
@@ -117,7 +136,11 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const onAddTracker = () => setToast(sv.comingSoon);
+  // A tracker screen whose tracker was deleted closes itself.
+  useEffect(() => {
+    if (openTracker && trackers && !trackers.some((t) => t.id === openTracker)) setOpenTracker(null);
+  }, [openTracker, trackers]);
+  const openTrackerObj = trackers?.find((t) => t.id === openTracker);
   const routineCount = routines?.length ?? 0;
 
   // Week strip dots: days where every planned routine was done.
@@ -142,29 +165,53 @@ export default function App() {
               editMode={editMode}
               onToggleEdit={() => setEditMode((e) => !e)}
               addLabel={sv.header.addRoutine}
-              onAdd={() => setSheet(null)}
+              onAdd={() => setSheet({ kind: 'routine', item: null })}
               doneDays={doneDays}
             />
             {routines && routineCount === 0 && <EmptyState title={sv.empty.routinesTitle} body={sv.empty.routinesBody} />}
             {routines && doneSlots && routineCount > 0 && (
-              <RoutinesView routines={routines} done={doneSlots} selected={selected} today={today} editMode={editMode} onEdit={(r) => setSheet(r)} />
+              <RoutinesView routines={routines} done={doneSlots} selected={selected} today={today} editMode={editMode} onEdit={(r) => setSheet({ kind: 'routine', item: r })} />
             )}
           </>
         )}
         {tab === 'loggar' && (
           <>
-            <DayHeader
-              section={sv.tabs.trackers}
-              today={today}
-              selected={selected}
-              onSelect={setSelected}
-              editMode={editMode}
-              onToggleEdit={() => setEditMode((e) => !e)}
-              addLabel={sv.header.addTracker}
-              onAdd={onAddTracker}
-              doneDays={doneDays}
-            />
-            {trackerCount === 0 && <EmptyState title={sv.empty.trackersTitle} body={sv.empty.trackersBody} />}
+            {openTrackerObj ? (
+              <>
+                <div className="detail-head">
+                  <button type="button" className="back-btn" onClick={() => setOpenTracker(null)}>
+                    <ChevronLeftIcon />
+                    {sv.trackers.back}
+                  </button>
+                  <span className="kicker">{formatLongDate(selected)}</span>
+                  <div className="hdr">
+                    <h1 className="h1">{openTrackerObj.name}</h1>
+                    <button type="button" className="btn-pill" aria-pressed={editMode} onClick={() => setEditMode((e) => !e)}>
+                      {editMode ? sv.header.done : sv.header.edit}
+                    </button>
+                  </div>
+                </div>
+                <WeekStrip today={today} selected={selected} onSelect={setSelected} doneDays={doneDays} />
+              </>
+            ) : (
+              <DayHeader
+                section={sv.tabs.trackers}
+                today={today}
+                selected={selected}
+                onSelect={setSelected}
+                editMode={editMode}
+                onToggleEdit={() => setEditMode((e) => !e)}
+                addLabel={sv.header.addTracker}
+                onAdd={() => setSheet({ kind: 'tracker', item: null })}
+                doneDays={doneDays}
+              />
+            )}
+            {trackers && variables && entries && trackerCount > 0 && (
+              <TrackersView trackers={trackers} variables={variables} entries={entries} timers={timers} selected={selected} now={now}
+                dark={dark} editMode={editMode} openId={openTrackerObj ? openTrackerObj.id : null}
+                onOpen={(id) => { setOpenTracker(id); setEditMode(false); }} onEdit={(t) => setSheet({ kind: 'tracker', item: t })} />
+            )}
+            {trackers && trackerCount === 0 && <EmptyState title={sv.empty.trackersTitle} body={sv.empty.trackersBody} />}
           </>
         )}
         {tab === 'oversikt' && (
@@ -177,12 +224,27 @@ export default function App() {
         {tab === 'installningar' && <SettingsScreen theme={theme} onTheme={chooseTheme} persisted={persisted} />}
       </main>
       <TabBar current={tab} onChange={changeTab} />
-      {sheet !== undefined && (
+      {sheet?.kind === 'routine' && (
         <RoutineSheet
-          routine={sheet}
+          key={'r' + (sheet.item?.id ?? 'new')}
+          routine={sheet.item}
           today={today}
-          onClose={() => setSheet(undefined)}
-          onSaved={(_, isNew) => isNew && setSelected(today)}
+          initialName={sheet.name}
+          onSwitchKind={switchKind}
+          onClose={() => setSheet(null)}
+          onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('rutiner'); } }}
+        />
+      )}
+      {sheet?.kind === 'tracker' && (
+        <TrackerSheet
+          key={'t' + (sheet.item?.id ?? 'new')}
+          tracker={sheet.item}
+          variables={sheet.item ? (variables ?? []).filter((v) => v.tracker_id === sheet.item!.id) : []}
+          dark={dark}
+          initialName={sheet.name}
+          onSwitchKind={switchKind}
+          onClose={() => setSheet(null)}
+          onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('loggar'); } }}
         />
       )}
       {toast && (

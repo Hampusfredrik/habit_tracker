@@ -5,6 +5,7 @@ import { WEEKDAY_LETTERS } from '../lib/dates';
 import { isPausedNow, ordinal, resizeTimes } from '../lib/routines';
 import { deleteRoutine, saveRoutine, type RoutineDraft } from '../data/routines';
 import { MinusIcon, SmallPlusIcon } from './Icons';
+import { KindPicker, type Kind } from './KindPicker';
 
 type Draft = RoutineDraft & { timeOn: boolean; timeList: string[]; overrides: TimeOverride[] };
 
@@ -12,6 +13,8 @@ interface Props {
   /** Routine to edit, or null for a new one. */
   routine: Routine | null;
   today: Date;
+  initialName?: string;
+  onSwitchKind?: (k: Kind, name: string) => void;
   onClose: () => void;
   onSaved?: (id: string, isNew: boolean) => void;
 }
@@ -38,9 +41,9 @@ function freeDays(d: Draft, except = -1): number[] {
   return d.days.filter((x) => !used.has(x));
 }
 
-export function RoutineSheet({ routine, today, onClose, onSaved }: Props) {
+export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, onClose, onSaved }: Props) {
   const ids = useId();
-  const [d, setD] = useState<Draft>(() => draftFrom(routine));
+  const [d, setD] = useState<Draft>(() => ({ ...draftFrom(routine), ...(routine ? {} : { name: initialName }) }));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const editing = !!routine;
@@ -93,6 +96,8 @@ export function RoutineSheet({ routine, today, onClose, onSaved }: Props) {
           <h2 id={`${ids}-title`} className="sheet-title">{title}</h2>
           <button type="button" className="link-btn" onClick={onClose}>{sv.sheet.cancel}</button>
         </div>
+
+        {!editing && onSwitchKind && <KindPicker kind="routine" onChange={(k) => k === 'tracker' && onSwitchKind(k, d.name)} />}
 
         <div className="field">
           <label htmlFor={`${ids}-name`} className="label">{sv.sheet.name}</label>
