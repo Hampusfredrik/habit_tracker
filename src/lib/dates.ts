@@ -1,0 +1,61 @@
+// Date helpers. Weeks start on Monday; weekday index 0 = Monday … 6 = Sunday
+// (the same convention as routine.days in the data model).
+
+const LOCALE = 'sv-SE';
+
+/** Weekday letters in Swedish, Monday first. */
+export const WEEKDAY_LETTERS = ['M', 'T', 'O', 'T', 'F', 'L', 'S'] as const;
+
+/** 0 = Monday … 6 = Sunday. */
+export function weekdayIndex(d: Date): number {
+  return (d.getDay() + 6) % 7;
+}
+
+export function startOfDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+export function addDays(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
+
+/** Local calendar date as YYYY-MM-DD (not UTC). */
+export function dayKey(d: Date): string {
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+export function isSameDay(a: Date, b: Date): boolean {
+  return dayKey(a) === dayKey(b);
+}
+
+/** The last 7 days, oldest first, ending with `today`. */
+export function lastSevenDays(today: Date): Date[] {
+  const t = startOfDay(today);
+  return Array.from({ length: 7 }, (_, i) => addDays(t, i - 6));
+}
+
+const longDate = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+const weekdayName = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' });
+const time24 = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** "tisdag 8 december" */
+export function formatLongDate(d: Date): string {
+  return longDate.format(d);
+}
+
+/** "tisdag" */
+export function formatWeekday(d: Date): string {
+  return weekdayName.format(d);
+}
+
+/** "Tisdag" */
+export function capitalize(s: string): string {
+  return s.charAt(0).toLocaleUpperCase(LOCALE) + s.slice(1);
+}
+
+/** "21:48" */
+export function formatTime(d: Date): string {
+  return time24.format(d);
+}

@@ -1,0 +1,66 @@
+import { describe, expect, it, beforeAll } from 'vitest';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from '../App';
+import { sv } from '../i18n/sv';
+
+// React needs this flag to run act() outside a test framework integration.
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeAll(() => {
+  window.matchMedia = ((q: string) => ({
+    matches: false, media: q, onchange: null,
+    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+});
+
+async function flush() {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 20));
+  });
+}
+
+describe('App shell', () => {
+  it('shows a Swedish empty state on every tab', async () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => root.render(<App />));
+    await flush();
+
+    const tabs = Array.from(el.querySelectorAll<HTMLButtonElement>('nav button'));
+    expect(tabs.map((b) => b.textContent)).toEqual([sv.tabs.routines, sv.tabs.trackers, sv.tabs.overview, sv.tabs.settings]);
+
+    expect(el.textContent).toContain(sv.empty.routinesTitle);
+    expect(el.textContent).toContain(sv.header.today);
+
+    await act(async () => tabs[1].click());
+    await flush();
+    expect(el.textContent).toContain(sv.empty.trackersTitle);
+    expect(location.hash).toBe('#/loggar');
+
+    await act(async () => tabs[2].click());
+    await flush();
+    expect(el.textContent).toContain(sv.empty.overviewTitle);
+
+    await act(async () => tabs[3].click());
+    await flush();
+    expect(el.textContent).toContain(sv.settings.syncOff);
+
+    await act(async () => root.unmount());
+  });
+
+  it('switches to dark mode from Settings', async () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    location.hash = '#/installningar';
+    const root = createRoot(el);
+    await act(async () => root.render(<App />));
+    await flush();
+    const dark = Array.from(el.querySelectorAll('button')).find((b) => b.textContent === sv.settings.themeDark)!;
+    await act(async () => dark.click());
+    expect(document.documentElement.classList.contains('ht-dark')).toBe(true);
+    expect(dark.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => root.unmount());
+  });
+});

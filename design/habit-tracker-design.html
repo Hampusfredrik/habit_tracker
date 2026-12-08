@@ -1,0 +1,1915 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Habit tracker</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2563EB}a:hover{color:#1D4ED8}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+select{font-family:inherit}
+.ht-light{--bg:#F6F7F9;--card:#FFFFFF;--ink:#111827;--ink2:#374151;--muted:#4B5563;--muted2:#6B7280;--line:#E5E7EB;--line2:#D1D5DB;--line3:#9CA3AF;--fill:#F3F4F6;--field:#F9FAFB;--empty:#EEF0F3;--soff:#C4C9D1;--nav:rgba(255,255,255,0.96);--dangerbg:#FEE2E2;--danger:#B91C1C;color-scheme:light}
+.ht-dark{--bg:#0E1014;--card:#1A1D23;--ink:#F3F4F6;--ink2:#D1D5DB;--muted:#A3A9B5;--muted2:#8E96A4;--line:#2C313A;--line2:#3B414C;--line3:#7A8290;--fill:#262A32;--field:#20242B;--empty:#23272E;--soff:#4B5563;--nav:rgba(26,29,35,0.96);--dangerbg:#3A1E1E;--danger:#F87171;color-scheme:dark}
+.ht-vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: var(--bg); font-family: Inter, system-ui, sans-serif; color: var(--ink); display: flex; flex-direction: column">
+
+<sc-if value="{{isTodayView}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; overflow-y: auto; padding: 60px 20px 24px; display: flex; flex-direction: column; gap: 20px">
+  <sc-if value="{{showTodayChrome}}" hint-placeholder-val="{{ true }}">
+  <div style="display: flex; justify-content: space-between; align-items: flex-end">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 14px; font-weight: 500; color: var(--muted)">{{tabKicker}}</span>
+      <h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em">{{dayTitle}}</h1>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px">
+      <button onClick="{{toggleEditMode}}" aria-pressed="{{editMode}}" style="min-height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: var(--fill); font-size: 15px; font-weight: 600; color: {{editModeColor}}">{{editModeLabel}}</button>
+    <button onClick="{{openAdd}}" aria-label="{{addAria}}" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+    </button>
+    </div>
+  </div>
+  </sc-if>
+  <sc-if value="{{isTrackerDetail}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <button onClick="{{closeTracker}}" style="align-self: flex-start; min-height: 44px; margin-left: -6px; padding: 0 6px; border: none; background: none; display: flex; align-items: center; gap: 2px; font-size: 17px; font-weight: 500; color: {{accent}}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+        Trackers
+      </button>
+      <span style="font-size: 14px; font-weight: 500; color: var(--muted)">{{dateLabel}}</span>
+      <h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em">{{detailTitle}}</h1>
+    </div>
+  </sc-if>
+
+  <div style="display: flex; justify-content: space-between; background: var(--card); border-radius: 16px; padding: 10px 8px">
+    <sc-for list="{{week}}" as="d" hint-placeholder-count="7">
+      <button onClick="{{d.pick}}" aria-label="{{d.aria}}" aria-pressed="{{d.isSel}}" style="background: none; border: none; padding: 0; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+        <span style="font-size: 12px; font-weight: 600; color: {{d.letterColor}}">{{d.letter}}</span>
+        <span style="width: 38px; height: 38px; border-radius: 19px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; background: {{d.bg}}; color: {{d.fg}}">{{d.num}}</span>
+        <span style="width: 5px; height: 5px; border-radius: 3px; background: {{d.dot}}"></span>
+      </button>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{noTrackersYet}}" hint-placeholder-val="{{ false }}">
+    <div style="background: var(--card); border-radius: 16px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+      <span style="font-size: 17px; font-weight: 600">No trackers yet</span>
+      <span style="font-size: 14px; color: var(--muted)">Trackers log things whenever they happen, like diaper changes or feedings. Tap + to add one.</span>
+    </div>
+  </sc-if>
+  <sc-if value="{{showTrackers}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{trackersToday}}" as="t" hint-placeholder-count="1">
+        <sc-if value="{{t.collapsed}}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{t.open}}" aria-label="{{t.openAria}}" style="width: 100%; border: none; background: var(--card); border-radius: 16px; padding: 16px; display: flex; align-items: center; gap: 12px; text-align: left; color: var(--ink)">
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+              <span style="font-size: 17px; font-weight: 600">{{t.name}}</span>
+              <span style="font-size: 13px; color: var(--muted)">{{t.lastLabel}}</span>
+              <span aria-hidden="true" style="display: flex; flex-wrap: wrap; gap: 4px">
+                <sc-for list="{{t.swatches}}" as="sw" hint-placeholder-count="5">
+                  <span style="width: 10px; height: 10px; border-radius: 3px; background: {{sw.color}}"></span>
+                </sc-for>
+              </span>
+              <span style="font-size: 12px; color: var(--muted)">{{t.varSummary}}</span>
+            </span>
+            <span style="flex: none; display: flex; flex-direction: column; align-items: flex-end">
+              <span style="font-size: 24px; font-weight: 700; line-height: 1">{{t.count}}</span>
+              <span style="font-size: 12px; color: var(--muted)">{{t.dayWord}}</span>
+            </span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--muted)"><path d="M9 5l7 7-7 7"></path></svg>
+          </button>
+        </sc-if>
+        <sc-if value="{{t.expanded}}" hint-placeholder-val="{{ true }}">
+        <div style="background: var(--card); border-radius: 16px; padding: 16px 16px 6px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+              <span style="font-size: 17px; font-weight: 600">{{t.name}}</span>
+              <span style="font-size: 13px; color: var(--muted)">{{t.lastLabel}}</span>
+            </div>
+            <div style="flex: none; display: flex; align-items: flex-start; gap: 8px">
+              <div style="display: flex; flex-direction: column; align-items: flex-end">
+                <span style="font-size: 24px; font-weight: 700; line-height: 1">{{t.count}}</span>
+                <span style="font-size: 12px; color: var(--muted)">{{t.dayWord}}</span>
+              </div>
+              <sc-if value="{{editMode}}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{t.edit}}" aria-label="{{t.editAria}}" style="width: 44px; height: 44px; margin: -8px -8px 0 0; border-radius: 22px; border: none; background: var(--fill); color: {{accent}}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"></path><path d="M13.5 6.5l4 4"></path></svg></button>
+              </sc-if>
+            </div>
+          </div>
+          <sc-if value="{{t.hasBreakdown}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink2)">
+              <sc-for list="{{t.breakdown}}" as="b" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <span style="flex: none; width: 10px; height: 10px; border-radius: 3px; background: {{b.color}}"></span>
+                  <span style="flex: 1; min-width: 0">{{b.label}} <span style="font-weight: 700">{{b.count}}</span></span>
+                  <span style="flex: none; color: var(--muted); font-variant-numeric: tabular-nums">{{b.since}}</span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <div role="img" aria-label="{{t.timelineAria}}" style="position: relative; height: 22px; border-radius: 6px; background: var(--fill); overflow: hidden">
+              <sc-for list="{{t.ticks}}" as="tk" hint-placeholder-count="6">
+                <span style="position: absolute; left: {{tk.left}}%; top: 3px; width: 3px; height: 16px; margin-left: -1px; border-radius: 2px; background: {{tk.color}}"></span>
+              </sc-for>
+              <sc-if value="{{t.showNow}}" hint-placeholder-val="{{ true }}">
+                <span style="position: absolute; left: {{t.nowLeft}}%; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: 0.55"></span>
+              </sc-if>
+            </div>
+            <div aria-hidden="true" style="display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums">
+              <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+            </div>
+          </div>
+          <div role="group" aria-label="When did it happen" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+            <span style="font-size: 12px; font-weight: 600; color: var(--muted); margin-right: 2px">When</span>
+            <sc-for list="{{t.whens}}" as="w" hint-placeholder-count="4">
+              <button onClick="{{w.pick}}" aria-pressed="{{w.on}}" style="min-height: 32px; padding: 0 10px; border-radius: 16px; box-sizing: border-box; border: 1.5px solid {{w.border}}; background: {{w.bg}}; font-size: 13px; font-weight: 600; color: {{w.fg}}">{{w.label}}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{t.isCombo}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <span style="font-size: 12px; color: var(--muted)">{{t.comboHint}}</span>
+              <div role="group" aria-label="{{t.comboAria}}" style="display: flex; flex-direction: column; gap: 6px">
+                <sc-for list="{{t.chips}}" as="cb" hint-placeholder-count="2">
+                  <button onClick="{{cb.toggle}}" aria-pressed="{{cb.on}}" aria-label="{{cb.aria}}" style="width: 100%; min-height: 54px; border-radius: 12px; box-sizing: border-box; border: 1.5px solid {{cb.border}}; background: {{cb.bg}}; color: {{cb.fg}}; display: flex; align-items: center; gap: 12px; padding: 6px 12px; text-align: left">
+                    <span aria-hidden="true" style="flex: none; width: 30px; height: 30px; border-radius: 9px; box-sizing: border-box; border: 2px solid {{cb.boxBorder}}; background: {{cb.iconBg}}; color: {{cb.iconFg}}; display: flex; align-items: center; justify-content: center">
+                      <sc-if value="{{cb.on}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+                    </span>
+                    <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                  <span style="font-size: 16px; font-weight: 600">{{cb.label}}</span>
+                  <span style="font-size: 12px; color: {{cb.subColor}}">{{cb.sub}}</span>
+                </span>
+                <span style="flex: none; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums">{{cb.right}}</span>
+                  </button>
+                </sc-for>
+              </div>
+              <sc-for list="{{t.comboFields}}" as="cf" hint-placeholder-count="1">
+                <div style="display: flex; flex-direction: column; gap: 6px">
+                  <label for="{{cf.id}}" style="font-size: 13px; font-weight: 600; color: var(--ink2)">{{cf.label}}</label>
+                  <sc-if value="{{cf.isInput}}" hint-placeholder-val="{{ true }}">
+                    <input id="{{cf.id}}" type="{{cf.inputType}}" step="any" value="{{cf.value}}" onChange="{{cf.onChange}}" placeholder="{{cf.placeholder}}" style="height: 46px; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); padding: 0 12px; font-size: 17px; color: var(--ink)">
+                  </sc-if>
+                  <sc-if value="{{cf.isChoice}}" hint-placeholder-val="{{ false }}">
+                    <div id="{{cf.id}}" role="group" style="display: grid; grid-template-columns: repeat({{cf.choiceCols}}, minmax(0, 1fr)); gap: 8px">
+                      <sc-for list="{{cf.choices}}" as="cc" hint-placeholder-count="2">
+                        <button onClick="{{cc.pick}}" aria-pressed="{{cc.on}}" style="min-height: 44px; border-radius: 12px; box-sizing: border-box; border: 1.5px solid {{cc.border}}; background: {{cc.bg}}; font-size: 15px; font-weight: 600; color: {{cc.fg}}">{{cc.label}}</button>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-for>
+              <button onClick="{{t.logCombo}}" disabled="{{t.comboDisabled}}" style="min-height: 50px; border-radius: 14px; border: none; background: {{t.comboBg}}; font-size: 16px; font-weight: 600; color: {{t.comboFg}}">{{t.comboLabel}}</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{t.isSingle}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <sc-for list="{{t.buttons}}" as="btn" hint-placeholder-count="3">
+              <button onClick="{{btn.log}}" aria-label="{{btn.aria}}" style="width: 100%; min-height: 54px; border-radius: 12px; box-sizing: border-box; border: 1.5px solid {{btn.border}}; background: {{btn.bg}}; color: {{btn.fg}}; display: flex; align-items: center; gap: 12px; padding: 6px 12px; text-align: left">
+                <span aria-hidden="true" style="flex: none; width: 30px; height: 30px; border-radius: 9px; background: {{btn.iconBg}}; color: {{btn.iconFg}}; display: flex; align-items: center; justify-content: center">
+                  <sc-if value="{{btn.isRunning}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></sc-if>
+                  <sc-if value="{{btn.isTimer}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2M9 2h6"></path></svg></sc-if>
+                  <sc-if value="{{btn.isPlain}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></sc-if>
+                </span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                  <span style="font-size: 16px; font-weight: 600">{{btn.label}}</span>
+                  <span style="font-size: 12px; color: {{btn.subColor}}">{{btn.sub}}</span>
+                </span>
+                <span style="flex: none; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums">{{btn.right}}</span>
+              </button>
+            </sc-for>
+          </div>
+          </sc-if>
+          <sc-if value="{{t.hasPending}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 10px; background: var(--field); border: 2px solid {{t.pendingColor}}; border-radius: 14px; padding: 12px">
+              <label for="{{t.pendingId}}" style="font-size: 13px; font-weight: 600; color: var(--ink2)">{{t.pendingLabel}}</label>
+              <sc-if value="{{t.pendingIsChoice}}" hint-placeholder-val="{{ false }}">
+                <div role="group" aria-label="{{t.pendingLabel}}" style="display: grid; grid-template-columns: repeat({{t.choiceCols}}, minmax(0, 1fr)); gap: 8px">
+                  <sc-for list="{{t.pendingChoices}}" as="pch" hint-placeholder-count="2">
+                    <button onClick="{{pch.pick}}" style="min-height: 46px; border-radius: 12px; box-sizing: border-box; border: 2px solid {{t.pendingColor}}; background: var(--card); font-size: 15px; font-weight: 600; color: var(--ink)">{{pch.label}}</button>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{t.pendingIsInput}}" hint-placeholder-val="{{ true }}">
+              <div style="display: flex; align-items: center; gap: 8px">
+                <input id="{{t.pendingId}}" type="{{t.pendingType}}" step="any" value="{{t.pendingValue}}" onChange="{{t.onPending}}" placeholder="{{t.pendingPlaceholder}}" style="flex: 1; min-width: 0; height: 46px; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); padding: 0 12px; font-size: 17px; color: var(--ink)">
+                <sc-if value="{{t.hasUnit}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 15px; font-weight: 600; color: var(--ink2)">{{t.pendingUnit}}</span>
+                </sc-if>
+              </div>
+              </sc-if>
+              <div style="display: grid; grid-template-columns: repeat({{t.actionCols}}, minmax(0, 1fr)); gap: 8px">
+                <button onClick="{{t.cancelPending}}" style="min-height: 44px; border-radius: 12px; border: none; background: var(--line); font-size: 15px; font-weight: 600; color: var(--ink)">Cancel</button>
+                <button onClick="{{t.savePending}}" disabled="{{t.pendingDisabled}}" style="min-height: 44px; border-radius: 12px; border: none; background: {{t.saveBg}}; font-size: 15px; font-weight: 600; color: {{t.saveFg}}; display: {{t.saveDisplay}}">Log</button>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{t.hasEntries}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; border-top: 1px solid var(--fill)">
+              <button onClick="{{t.toggleLog}}" aria-expanded="{{t.showLog}}" style="min-height: 44px; border: none; background: none; padding: 0; display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 600; color: var(--ink2)">
+                <span>{{t.logTitle}}</span>
+                <span style="display: flex; align-items: center; gap: 4px; color: {{accent}}">
+                  {{t.logToggle}}
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{t.chevron}}deg)"><path d="M6 9l6 6 6-6"></path></svg>
+                </span>
+              </button>
+              <sc-if value="{{t.showLog}}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; flex-direction: column; padding-bottom: 6px">
+                  <sc-for list="{{t.entries}}" as="e" hint-placeholder-count="3">
+                    <div style="display: flex; flex-direction: column; border-top: 1px solid var(--fill)">
+                      <button onClick="{{e.openEdit}}" aria-label="{{e.aria}}" aria-expanded="{{e.editing}}" style="min-height: 44px; border: none; background: none; padding: 6px 0; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--ink)">
+                        <span style="flex: none; width: 46px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">{{e.time}}</span>
+                        <span style="flex: none; width: 10px; height: 10px; border-radius: 3px; background: {{e.color}}"></span>
+                        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                          <span style="font-size: 15px">{{e.label}}</span>
+                          <sc-if value="{{e.hasNote}}" hint-placeholder-val="{{ false }}">
+                            <span style="font-size: 13px; color: var(--muted)">{{e.note}}</span>
+                          </sc-if>
+                        </span>
+                        <span style="flex: none; color: var(--muted); display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"></path><path d="M13.5 6.5l4 4"></path></svg></span>
+                      </button>
+                      <sc-if value="{{e.editing}}" hint-placeholder-val="{{ false }}">
+                        <div style="display: flex; flex-direction: column; gap: 10px; padding: 4px 0 12px">
+                          <div style="display: flex; gap: 10px">
+                            <div style="display: flex; flex-direction: column; gap: 4px; width: 120px">
+                              <label for="{{e.timeId}}" style="font-size: 12px; font-weight: 600; color: var(--muted)">Time</label>
+                              <input id="{{e.timeId}}" type="time" value="{{edTime}}" onChange="{{onEdTime}}" style="height: 42px; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); padding: 0 8px; font-size: 16px; color: var(--ink)">
+                            </div>
+                            <sc-if value="{{e.hasValueInput}}" hint-placeholder-val="{{ false }}">
+                              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+                                <label for="{{e.valueId}}" style="font-size: 12px; font-weight: 600; color: var(--muted)">{{e.valueLabel}}</label>
+                                <input id="{{e.valueId}}" type="{{e.valueType}}" step="any" value="{{edValue}}" onChange="{{onEdValue}}" style="height: 42px; min-width: 0; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); padding: 0 10px; font-size: 16px; color: var(--ink)">
+                              </div>
+                            </sc-if>
+                            <sc-if value="{{e.hasValueChoice}}" hint-placeholder-val="{{ false }}">
+                              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+                                <label for="{{e.valueId}}" style="font-size: 12px; font-weight: 600; color: var(--muted)">{{e.valueLabel}}</label>
+                                <select id="{{e.valueId}}" value="{{edValue}}" onChange="{{onEdValue}}" style="height: 42px; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); padding: 0 8px; font-size: 16px; color: var(--ink)">
+                                  <sc-for list="{{e.choices}}" as="ch" hint-placeholder-count="2">
+                                    <option value="{{ch.value}}">{{ch.value}}</option>
+                                  </sc-for>
+                                </select>
+                              </div>
+                            </sc-if>
+                          </div>
+                          <div style="display: flex; flex-direction: column; gap: 4px">
+                            <label for="{{e.noteId}}" style="font-size: 12px; font-weight: 600; color: var(--muted)">Note (optional)</label>
+                            <input id="{{e.noteId}}" type="text" value="{{edNote}}" onChange="{{onEdNote}}" placeholder="e.g. a bit of rash" style="height: 42px; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); padding: 0 10px; font-size: 16px; color: var(--ink)">
+                          </div>
+                          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+                            <button onClick="{{e.remove}}" style="min-height: 44px; border-radius: 12px; border: none; background: var(--dangerbg); font-size: 15px; font-weight: 600; color: var(--danger)">Delete</button>
+                            <button onClick="{{closeEntryEdit}}" style="min-height: 44px; border-radius: 12px; border: none; background: var(--line); font-size: 15px; font-weight: 600; color: var(--ink)">Cancel</button>
+                            <button onClick="{{saveEntryEdit}}" style="min-height: 44px; border-radius: 12px; border: none; background: {{accent}}; font-size: 15px; font-weight: 600; color: #FFFFFF">Save</button>
+                          </div>
+                        </div>
+                      </sc-if>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{t.noEntries}}" hint-placeholder-val="{{ false }}">
+            <span style="height: 10px"></span>
+          </sc-if>
+        </div>
+        </sc-if>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showRoutines}}" hint-placeholder-val="{{ true }}">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between; font-size: 14px">
+      <span style="font-weight: 600">{{progressLabel}}</span>
+      <span style="color: var(--muted)">{{progressPct}}%</span>
+    </div>
+    <div style="height: 6px; border-radius: 3px; background: var(--line); overflow: hidden">
+      <div style="height: 6px; border-radius: 3px; width: {{progressPct}}%; background: {{accent}}"></div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <sc-for list="{{active}}" as="h" hint-placeholder-count="3">
+      <div style="background: var(--card); border-radius: 16px; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: center; padding-right: 8px">
+        <button onClick="{{h.tap}}" aria-label="{{h.aria}}" style="flex: 1; min-width: 0; min-height: 72px; border: none; background: none; padding: 14px 8px 14px 16px; display: flex; align-items: center; gap: 14px; text-align: left; color: var(--ink)">
+          <span style="flex: none; width: 30px; height: 30px; border-radius: 9px; box-sizing: border-box; border: 2px solid {{h.boxBorder}}; background: {{h.boxBg}}; display: flex; align-items: center; justify-content: center; position: relative">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity: {{h.checkOpacity}}; position: absolute"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+            <sc-if value="{{h.showNum}}" hint-placeholder-val="{{ false }}">
+              <span style="font-size: 14px; font-weight: 700; color: {{accent}}">{{h.count}}</span>
+            </sc-if>
+          </span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0">
+            <span style="font-size: 17px; font-weight: 600">{{h.name}}</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted)">
+              <sc-if value="{{h.hasTime}}" hint-placeholder-val="{{ false }}">
+                <span style="display: flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ink2)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+                  {{h.time}}
+                </span>
+                <span aria-hidden="true">·</span>
+              </sc-if>
+              <span>{{h.schedule}}</span>
+            </span>
+            <sc-if value="{{h.hasChips}}" hint-placeholder-val="{{ false }}">
+              <span style="font-size: 12px; font-weight: 600; color: var(--ink2)">{{h.count}} of {{h.target}} today</span>
+            </sc-if>
+            <sc-if value="{{h.showPips}}" hint-placeholder-val="{{ false }}">
+              <span style="display: flex; align-items: center; gap: 8px">
+                <span style="display: flex; gap: 4px">
+                  <sc-for list="{{h.pips}}" as="pip" hint-placeholder-count="3">
+                    <span style="width: 18px; height: 6px; border-radius: 3px; background: {{pip.bg}}"></span>
+                  </sc-for>
+                </span>
+                <span style="font-size: 12px; font-weight: 600; color: var(--ink2)">{{h.count}} of {{h.target}} today</span>
+              </span>
+            </sc-if>
+          </span>
+          <span style="flex: none; font-size: 13px; font-weight: 600; color: {{h.streakColor}}">{{h.streak}}</span>
+        </button>
+        <sc-if value="{{editMode}}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{h.edit}}" aria-label="{{h.editAria}}" style="flex: none; width: 44px; height: 44px; border-radius: 22px; border: none; background: var(--fill); color: {{accent}}; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"></path><path d="M13.5 6.5l4 4"></path></svg></button>
+        </sc-if>
+        <sc-if value="{{h.showMinus}}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{h.minus}}" aria-label="{{h.minusAria}}" style="flex: none; width: 44px; height: 44px; border-radius: 22px; border: 1.5px solid var(--line2); background: var(--card); color: var(--ink2); display: flex; align-items: center; justify-content: center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg>
+          </button>
+        </sc-if>
+      </div>
+      <sc-if value="{{h.hasChips}}" hint-placeholder-val="{{ false }}">
+        <div role="group" aria-label="{{h.chipsAria}}" style="display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px 60px">
+          <sc-for list="{{h.chips}}" as="chip" hint-placeholder-count="3">
+            <button onClick="{{chip.toggle}}" aria-pressed="{{chip.on}}" aria-label="{{chip.aria}}" style="display: flex; align-items: center; gap: 5px; height: 44px; padding: 0 14px; border-radius: 22px; box-sizing: border-box; font-size: 15px; font-weight: 600; background: {{chip.bg}}; color: {{chip.fg}}; border: 1.5px solid {{chip.border}}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: {{chip.checkDisplay}}"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+              {{chip.label}}
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+      </div>
+    </sc-for>
+    <sc-if value="{{noneScheduled}}" hint-placeholder-val="{{ false }}">
+      <div style="background: var(--card); border-radius: 16px; padding: 24px 16px; text-align: center; font-size: 15px; color: var(--muted)">Nothing planned for this day.</div>
+    </sc-if>
+    <sc-if value="{{allFinished}}" hint-placeholder-val="{{ false }}">
+      <div style="background: var(--card); border-radius: 16px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+        <span style="width: 44px; height: 44px; border-radius: 22px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+        </span>
+        <span style="font-size: 17px; font-weight: 600">All done for this day</span>
+      </div>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{hasFinished}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <button onClick="{{toggleFinished}}" aria-expanded="{{showFinished}}" style="min-height: 44px; border: none; background: none; padding: 0 4px; display: flex; align-items: center; justify-content: space-between; color: var(--ink2)">
+        <span style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em">
+          Done
+          <span style="min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: var(--line); color: var(--ink); font-size: 12px; letter-spacing: 0; display: flex; align-items: center; justify-content: center">{{finishedCount}}</span>
+        </span>
+        <span style="display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: {{accent}}">
+          {{finishedToggleLabel}}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{chevronRotate}}deg)"><path d="M6 9l6 6 6-6"></path></svg>
+        </span>
+      </button>
+      <sc-if value="{{showFinished}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{finished}}" as="f" hint-placeholder-count="1">
+            <div style="background: var(--card); border-radius: 16px; display: flex; flex-direction: column">
+              <button onClick="{{f.undo}}" aria-label="{{f.undoAria}}" style="min-height: 56px; border: none; background: none; padding: 10px 16px; display: flex; align-items: center; gap: 14px; text-align: left; color: var(--muted)">
+                <span style="flex: none; width: 26px; height: 26px; border-radius: 8px; background: {{accent}}; display: flex; align-items: center; justify-content: center">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                </span>
+                <span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 500; text-decoration: line-through">{{f.name}}</span>
+                <span style="flex: none; font-size: 13px; font-weight: 600; color: {{accent}}">{{f.streak}}</span>
+              </button>
+              <sc-if value="{{f.hasChips}}" hint-placeholder-val="{{ false }}">
+                <div role="group" aria-label="{{f.chipsAria}}" style="display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px 56px">
+                  <sc-for list="{{f.chips}}" as="chip" hint-placeholder-count="3">
+                    <button onClick="{{chip.toggle}}" aria-pressed="{{chip.on}}" aria-label="{{chip.aria}}" style="display: flex; align-items: center; gap: 5px; height: 44px; padding: 0 14px; border-radius: 22px; box-sizing: border-box; font-size: 15px; font-weight: 600; background: {{chip.bg}}; color: {{chip.fg}}; border: 1.5px solid {{chip.border}}">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: {{chip.checkDisplay}}"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                      {{chip.label}}
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{hasOthers}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted)">Not planned this day</h2>
+      <sc-for list="{{others}}" as="o" hint-placeholder-count="1">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 14px; border: 1px dashed var(--line2); font-size: 15px">
+          <span style="color: var(--ink2)">{{o.name}}</span>
+          <span style="font-size: 13px; color: var(--muted)">{{o.schedule}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+  </sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isOverview}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; overflow-y: auto; padding: 60px 20px 24px; display: flex; flex-direction: column; gap: 18px">
+  <h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em">Overview</h1>
+
+  <div role="group" aria-label="Time range" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--line); border-radius: 12px; padding: 4px">
+    <sc-for list="{{ranges}}" as="r" hint-placeholder-count="3">
+      <button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="min-height: 36px; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; background: {{r.bg}}; color: {{r.fg}}">{{r.label}}</button>
+    </sc-for>
+  </div>
+
+  <div style="background: var(--card); border-radius: 18px; padding: 20px; display: flex; align-items: center; gap: 18px">
+    <div style="font-size: 44px; font-weight: 700; letter-spacing: -0.03em; color: {{accent}}">{{overallPct}}%</div>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 15px; font-weight: 600">{{overallDone}} of {{overallPlanned}} planned days done</span>
+      <span style="font-size: 13px; color: var(--muted)">All routines, {{rangeLabel}}</span>
+    </div>
+  </div>
+
+  <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+    <div style="background: var(--card); border-radius: 18px; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+        <span style="font-size: 17px; font-weight: 600">{{s.name}}</span>
+        <span style="font-size: 15px; font-weight: 600; white-space: nowrap">{{s.done}}<span style="color: var(--muted); font-weight: 500"> / {{s.planned}} days</span></span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <div style="flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden">
+          <div style="height: 6px; border-radius: 3px; width: {{s.pct}}%; background: {{accent}}"></div>
+        </div>
+        <span style="font-size: 13px; font-weight: 600; color: var(--ink2); width: 38px; text-align: right">{{s.pct}}%</span>
+      </div>
+      <div role="img" aria-label="{{s.aria}}" style="display: flex; flex-wrap: wrap; gap: {{dotGap}}px; width: {{gridW}}px">
+        <sc-for list="{{s.dots}}" as="dot" hint-placeholder-count="30">
+          <span style="width: {{dotSize}}px; height: {{dotSize}}px; border-radius: {{dotRadius}}px; box-sizing: border-box; background: {{dot.bg}}; border: {{dot.border}}"></span>
+        </sc-for>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+        <span style="font-size: 13px; color: var(--muted)">{{s.meta}}</span>
+        <button onClick="{{s.edit}}" aria-label="{{s.editAria}}" style="flex: none; min-height: 44px; padding: 0 4px 0 10px; border: none; background: none; display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 600; color: {{accent}}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"></path><path d="M13.5 6.5l4 4"></path></svg>
+          Edit
+        </button>
+      </div>
+    </div>
+  </sc-for>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center; font-size: 12px; color: var(--muted); padding-top: 2px">
+    <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{accent}}"></span>Done</span>
+    <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; box-sizing: border-box; background: var(--card); border: 2.5px solid {{accent}}"></span>Partly</span>
+    <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; box-sizing: border-box; border: 1.5px solid var(--muted2)"></span>Missed</span>
+    <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--empty)"></span>Not planned</span>
+  </div>
+  <sc-if value="{{hasTrackers}}" hint-placeholder-val="{{ true }}">
+    <h2 style="margin: 8px 0 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted)">Trackers</h2>
+    <sc-for list="{{trackerStats}}" as="ts" hint-placeholder-count="1">
+      <div style="background: var(--card); border-radius: 18px; padding: 18px 16px 8px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+          <span style="font-size: 17px; font-weight: 600">{{ts.name}}</span>
+          <span style="font-size: 15px; font-weight: 600; white-space: nowrap">{{ts.total}}<span style="color: var(--muted); font-weight: 500"> logged</span></span>
+        </div>
+        <span style="font-size: 13px; color: var(--muted); margin-top: -6px">{{ts.avgLabel}}</span>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div role="group" aria-label="{{ts.aria}}" style="display: flex; align-items: flex-end; gap: {{barGap}}px; height: 84px; border-bottom: 1.5px solid var(--line2)">
+            <sc-for list="{{ts.bars}}" as="bar" hint-placeholder-count="30">
+              <button onClick="{{bar.open}}" aria-label="{{bar.aria}}" style="flex: none; width: {{barW}}px; height: 84px; padding: 0; border: none; background: none; display: flex; flex-direction: column; justify-content: flex-end">
+                <span style="display: flex; flex-direction: column-reverse; height: {{bar.h}}px; border-radius: 2px 2px 0 0; overflow: hidden">
+                  <sc-for list="{{bar.segs}}" as="seg" hint-placeholder-count="2">
+                    <span style="display: block; flex: none; height: {{seg.h}}px; background: {{seg.color}}"></span>
+                  </sc-for>
+                </span>
+              </button>
+            </sc-for>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted)">
+            <span>{{ts.startLabel}}</span>
+            <span>Tap a bar to see that day</span>
+            <span>Today</span>
+          </div>
+        </div>
+        <sc-if value="{{ts.hasBreakdown}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink2)">
+            <sc-for list="{{ts.breakdown}}" as="b" hint-placeholder-count="3">
+              <div style="display: flex; align-items: flex-start; gap: 8px">
+                <span style="flex: none; width: 10px; height: 10px; margin-top: 3px; border-radius: 3px; background: {{b.color}}"></span>
+                <span style="flex: 1; min-width: 0">{{b.label}} <span style="font-weight: 700">{{b.count}}</span> <span style="color: var(--muted)">({{b.pct}}%){{b.extra}}</span></span>
+                <span style="flex: none; color: var(--muted)">{{b.gap}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+          <button onClick="{{ts.openExport}}" aria-label="{{ts.exportAria}}" style="flex: none; min-height: 44px; padding: 0 10px 0 0; border: none; background: none; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: {{accent}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+          Export
+        </button>
+          <button onClick="{{ts.edit}}" aria-label="{{ts.editAria}}" style="flex: none; min-height: 44px; padding: 0 4px 0 10px; border: none; background: none; display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 600; color: {{accent}}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"></path><path d="M13.5 6.5l4 4"></path></svg>
+          Edit
+        </button>
+        </div>
+      </div>
+    </sc-for>
+  </sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; overflow-y: auto; padding: 60px 20px 24px; display: flex; flex-direction: column; gap: 18px">
+  <h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em">Settings</h1>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted)">Appearance</h2>
+    <div style="background: var(--card); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div role="group" aria-label="Appearance" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--fill); border-radius: 12px; padding: 4px">
+        <sc-for list="{{themes}}" as="th" hint-placeholder-count="3">
+          <button onClick="{{th.pick}}" aria-pressed="{{th.on}}" style="min-height: 40px; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; background: {{th.bg}}; color: {{th.fg}}">{{th.label}}</button>
+        </sc-for>
+      </div>
+      <span style="font-size: 12px; color: var(--muted)">System follows your iPhone’s light or dark setting.</span>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted)">Backup</h2>
+    <div style="background: var(--card); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <span style="font-size: 14px; color: var(--ink2)">Your data lives only on this phone. Save a backup file now and then, for example to iCloud Drive, so nothing is lost if the phone is.</span>
+      <span style="font-size: 13px; font-weight: 600; color: var(--muted)">{{lastBackupLabel}}</span>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <button onClick="{{saveBackup}}" style="min-height: 48px; border-radius: 14px; border: none; background: {{accent}}; font-size: 15px; font-weight: 600; color: #FFFFFF">Save backup</button>
+        <label for="restore-file" style="min-height: 48px; border-radius: 14px; box-sizing: border-box; border: 1.5px solid var(--line2); background: var(--card); font-size: 15px; font-weight: 600; color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer">Restore…</label>
+        <input id="restore-file" class="ht-vh" type="file" accept="application/json,.json" onChange="{{onRestoreFile}}">
+      </div>
+      <sc-if value="{{hasRestorePending}}" hint-placeholder-val="{{ false }}">
+        <div role="alert" style="display: flex; flex-direction: column; gap: 10px; background: var(--dangerbg); border-radius: 12px; padding: 12px">
+          <span style="font-size: 14px; color: var(--ink)">{{restoreText}}</span>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <button onClick="{{cancelRestore}}" style="min-height: 44px; border-radius: 12px; border: none; background: var(--card); font-size: 15px; font-weight: 600; color: var(--ink)">Cancel</button>
+            <button onClick="{{confirmRestore}}" style="min-height: 44px; border-radius: 12px; border: none; background: #B91C1C; font-size: 15px; font-weight: 600; color: #FFFFFF">Replace data</button>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{hasBackupNote}}" hint-placeholder-val="{{ false }}">
+        <span role="status" style="font-size: 13px; color: var(--ink2); background: var(--fill); border-radius: 10px; padding: 10px 12px">{{backupNote}}</span>
+      </sc-if>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted)">Sync &amp; sharing</h2>
+    <div style="background: var(--card); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <span style="align-self: flex-start; font-size: 12px; font-weight: 600; color: var(--ink2); background: var(--fill); border-radius: 10px; padding: 4px 10px">Needs the online version</span>
+      <span style="font-size: 14px; color: var(--ink2)">Log together from two phones, for example with a partner. Both phones see the same trackers and entries. This needs an account and a small server, such as your Supabase project.</span>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="invite-email" style="font-size: 13px; font-weight: 600; color: var(--ink2)">Invite by email</label>
+        <input id="invite-email" type="email" disabled placeholder="name@example.com" style="height: 46px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--field); padding: 0 14px; font-size: 16px; color: var(--muted2)">
+      </div>
+      <button disabled style="min-height: 48px; border-radius: 14px; border: none; background: var(--line); font-size: 15px; font-weight: 600; color: var(--muted)">Send invite</button>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<nav aria-label="Main" style="flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--nav); border-top: 1px solid var(--line); padding: 6px 24px 30px">
+  <button onClick="{{goToday}}" aria-current="{{todayCurrent}}" style="min-height: 48px; border: none; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: {{todayTabColor}}">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"></rect><path d="M8 12.5l2.8 2.8L16.5 9"></path></svg>
+    Routines
+  </button>
+  <button onClick="{{goTrackers}}" aria-current="{{trackersCurrent}}" style="min-height: 48px; border: none; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: {{trackersTabColor}}">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg>
+    Trackers
+  </button>
+  <button onClick="{{goOverview}}" aria-current="{{overviewCurrent}}" style="min-height: 48px; border: none; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: {{overviewTabColor}}">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-9"></path></svg>
+    Overview
+  </button>
+  <button onClick="{{goSettings}}" aria-current="{{settingsCurrent}}" style="min-height: 48px; border: none; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: {{settingsTabColor}}">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+    Settings
+  </button>
+</nav>
+
+<sc-if value="{{isExport}}" hint-placeholder-val="{{ false }}">
+  <div style="position: absolute; inset: 0; background: rgba(17,24,39,0.45)"></div>
+  <div role="dialog" aria-label="{{exportTitle}}" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 800px; overflow-y: auto; box-sizing: border-box; background: var(--card); border-radius: 28px 28px 0 0; padding: 10px 24px 36px; display: flex; flex-direction: column; gap: 18px">
+    <div style="width: 40px; height: 5px; border-radius: 3px; background: var(--line2); align-self: center"></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+      <h2 style="margin: 0; font-size: 22px; font-weight: 700">{{exportTitle}}</h2>
+      <button onClick="{{closeExport}}" style="min-height: 44px; padding: 0 4px; border: none; background: none; font-size: 16px; font-weight: 500; color: var(--ink2)">Close</button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 600; color: var(--ink2)">File type</span>
+      <div role="group" aria-label="File type" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--fill); border-radius: 12px; padding: 4px">
+          <sc-for list="{{exportFormats}}" as="ef" hint-placeholder-count="2">
+            <button onClick="{{ef.pick}}" aria-pressed="{{ef.on}}" style="min-height: 40px; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; background: {{ef.bg}}; color: {{ef.fg}}">{{ef.label}}</button>
+          </sc-for>
+        </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 600; color: var(--ink2)">Period</span>
+      <div role="group" aria-label="Period" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: var(--fill); border-radius: 12px; padding: 4px">
+          <sc-for list="{{exportRanges}}" as="er" hint-placeholder-count="4">
+            <button onClick="{{er.pick}}" aria-pressed="{{er.on}}" style="min-height: 40px; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; background: {{er.bg}}; color: {{er.fg}}">{{er.label}}</button>
+          </sc-for>
+        </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 600; color: var(--ink2)">Layout</span>
+      <div role="group" aria-label="Layout" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--fill); border-radius: 12px; padding: 4px">
+          <sc-for list="{{exportLayouts}}" as="el" hint-placeholder-count="3">
+            <button onClick="{{el.pick}}" aria-pressed="{{el.on}}" style="min-height: 40px; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; background: {{el.bg}}; color: {{el.fg}}">{{el.label}}</button>
+          </sc-for>
+        </div>
+      <span style="font-size: 12px; color: var(--muted)">{{layoutHint}}</span>
+    </div>
+    <sc-if value="{{isCsv}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 13px; font-weight: 600; color: var(--ink2)">Separator</span>
+        <div role="group" aria-label="Separator" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--fill); border-radius: 12px; padding: 4px">
+          <sc-for list="{{exportSeps}}" as="es" hint-placeholder-count="2">
+            <button onClick="{{es.pick}}" aria-pressed="{{es.on}}" style="min-height: 40px; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; background: {{es.bg}}; color: {{es.fg}}">{{es.label}}</button>
+          </sc-for>
+        </div>
+        <span style="font-size: 12px; color: var(--muted)">Pick semicolon if Excel puts everything in one column.</span>
+      </div>
+    </sc-if>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 600; color: var(--ink2)">Preview · first rows of {{exportRowCount}}</span>
+      <div style="overflow-x: auto; border: 1px solid var(--line); border-radius: 12px">
+        <div style="display: grid; grid-template-columns: repeat({{previewCols}}, max-content); font-size: 12px; white-space: nowrap">
+          <sc-for list="{{previewCells}}" as="pc" hint-placeholder-count="12">
+            <span style="padding: 7px 10px; border-bottom: 1px solid var(--line); background: {{pc.bg}}; font-weight: {{pc.weight}}; color: var(--ink)">{{pc.text}}</span>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+    <sc-if value="{{hasExportNote}}" hint-placeholder-val="{{ false }}">
+      <span role="status" style="font-size: 13px; font-weight: 500; color: var(--ink2); background: var(--fill); border-radius: 10px; padding: 10px 12px">{{exportNote}}</span>
+    </sc-if>
+    <button onClick="{{download}}" style="height: 54px; border: none; border-radius: 16px; font-size: 17px; font-weight: 600; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 8px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+      {{downloadLabel}}
+    </button>
+  </div>
+</sc-if>
+
+<sc-if value="{{isAdd}}" hint-placeholder-val="{{ false }}">
+  <div style="position: absolute; inset: 0; background: rgba(17,24,39,0.45)"></div>
+  <div role="dialog" aria-label="{{sheetTitle}}"style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 790px; overflow-y: auto; box-sizing: border-box; background: var(--card); border-radius: 28px 28px 0 0; padding: 10px 24px 36px; display: flex; flex-direction: column; gap: 20px">
+    <div style="width: 40px; height: 5px; border-radius: 3px; background: var(--line2); align-self: center"></div>
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <h2 style="margin: 0; font-size: 22px; font-weight: 700">{{sheetTitle}}</h2>
+      <button onClick="{{cancelAdd}}" style="min-height: 44px; padding: 0 4px; border: none; background: none; font-size: 16px; font-weight: 500; color: var(--ink2)">Cancel</button>
+    </div>
+
+    <sc-if value="{{showKindPicker}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div role="group" aria-label="Type" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--fill); border-radius: 12px; padding: 4px">
+          <sc-for list="{{kinds}}" as="k" hint-placeholder-count="2">
+            <button onClick="{{k.pick}}" aria-pressed="{{k.on}}" style="min-height: 40px; border: none; border-radius: 9px; font-size: 15px; font-weight: 600; background: {{k.bg}}; color: {{k.fg}}">{{k.label}}</button>
+          </sc-for>
+        </div>
+        <span style="font-size: 13px; color: var(--muted)">{{kindHint}}</span>
+      </div>
+    </sc-if>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <label for="habit-name" style="font-size: 13px; font-weight: 600; color: var(--ink2)">Name</label>
+      <input id="habit-name" type="text" value="{{draftName}}" onChange="{{onName}}" placeholder="{{namePlaceholder}}" style="height: 52px; border-radius: 14px; border: 1.5px solid var(--line2); background: var(--field); padding: 0 16px; font-size: 17px; color: var(--ink); outline-color: {{accent}}">
+    </div>
+
+    <sc-if value="{{isRoutineDraft}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <span id="repeat-label" style="font-size: 13px; font-weight: 600; color: var(--ink2)">Repeat on</span>
+      <div role="group" aria-labelledby="repeat-label" style="display: flex; justify-content: space-between">
+        <sc-for list="{{draftDays}}" as="dd" hint-placeholder-count="7">
+          <button onClick="{{dd.toggle}}" aria-pressed="{{dd.on}}" aria-label="{{dd.label}}" style="width: 44px; height: 44px; border-radius: 22px; box-sizing: border-box; font-size: 15px; font-weight: 600; border: 1.5px solid {{dd.border}}; background: {{dd.bg}}; color: {{dd.fg}}">{{dd.letter}}</button>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <sc-for list="{{presets}}" as="p" hint-placeholder-count="3">
+          <button onClick="{{p.pick}}" style="min-height: 36px; padding: 0 14px; border-radius: 18px; border: none; background: var(--fill); font-size: 14px; font-weight: 500; color: var(--ink2)">{{p.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; border: 1.5px solid var(--line); border-radius: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 8px 16px">
+        <span style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 15px; font-weight: 600">Times per day</span>
+          <span style="font-size: 12px; color: var(--muted)">{{targetHint}}</span>
+        </span>
+        <div style="display: flex; align-items: center; gap: 4px">
+          <button onClick="{{targetDown}}" aria-label="Fewer times per day" disabled="{{targetMin}}" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: var(--fill); color: {{downColor}}; display: flex; align-items: center; justify-content: center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg>
+          </button>
+          <span aria-live="polite" style="width: 32px; text-align: center; font-size: 18px; font-weight: 700">{{draftTarget}}</span>
+          <button onClick="{{targetUp}}" aria-label="More times per day" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: var(--fill); color: var(--ink); display: flex; align-items: center; justify-content: center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"></path></svg>
+          </button>
+        </div>
+      </div>
+      <div style="height: 1px; background: var(--line); margin-left: 16px"></div>
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px 10px 16px; min-height: 52px; box-sizing: border-box">
+        <span style="display: flex; flex-direction: column; gap: 2px">
+          <span id="time-label" style="font-size: 15px; font-weight: 600">{{timeTitle}}</span>
+          <span style="font-size: 12px; color: var(--muted)">Optional</span>
+        </span>
+        <button role="switch" aria-checked="{{draftTimeOn}}" aria-labelledby="time-label" onClick="{{toggleTime}}" style="flex: none; width: 51px; height: 31px; border-radius: 16px; border: none; padding: 2px; background: {{switchBg}}; display: flex; justify-content: {{switchJustify}}">
+          <span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span>
+        </button>
+      </div>
+      <sc-if value="{{draftTimeOn}}" hint-placeholder-val="{{ false }}">
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; padding: 0 16px 14px">
+          <sc-for list="{{timeFields}}" as="tf" hint-placeholder-count="3">
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <label for="{{tf.id}}" style="font-size: 12px; font-weight: 600; color: var(--muted)">{{tf.label}}</label>
+              <input id="{{tf.id}}" type="time" value="{{tf.value}}" onChange="{{tf.onChange}}" style="height: 40px; min-width: 0; border-radius: 10px; border: none; background: var(--fill); padding: 0 8px; font-size: 16px; font-weight: 600; color: var(--ink)">
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+
+    </sc-if>
+
+    <sc-if value="{{isTrackerDraft}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 13px; font-weight: 600; color: var(--ink2)">Variables</span>
+          <span style="font-size: 12px; color: var(--muted)">Each variable gets its own log button, e.g. Pee and Poop. Leave all empty for a single “Log” button.</span>
+        </span>
+        <sc-for list="{{draftOptions}}" as="op" hint-placeholder-count="2">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <span style="flex: none; width: 14px; height: 14px; border-radius: 4px; background: {{op.color}}"></span>
+            <input type="text" aria-label="{{op.aria}}" value="{{op.label}}" onChange="{{op.onChange}}" placeholder="{{op.placeholder}}" style="flex: 1; min-width: 0; height: 48px; border-radius: 12px; border: 1.5px solid var(--line2); background: var(--field); padding: 0 14px; font-size: 16px; color: var(--ink); outline-color: {{accent}}">
+            <button onClick="{{op.remove}}" aria-label="{{op.removeAria}}" style="flex: none; width: 44px; height: 44px; border-radius: 22px; border: none; background: var(--fill); color: var(--ink2); display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+          </div>
+            <sc-if value="{{op.showAdv}}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; flex-direction: column; gap: 8px; padding: 0 54px 6px 24px">
+                <div role="group" aria-label="{{op.typeAria}}" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--fill); border-radius: 10px; padding: 3px">
+                  <sc-for list="{{op.types}}" as="ty" hint-placeholder-count="3">
+                    <button onClick="{{ty.pick}}" aria-pressed="{{ty.on}}" style="min-height: 36px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; background: {{ty.bg}}; color: {{ty.fg}}">{{ty.label}}</button>
+                  </sc-for>
+                </div>
+                <span style="font-size: 12px; color: var(--muted)">{{op.typeHint}}</span>
+                <sc-if value="{{op.isOrdinal}}" hint-placeholder-val="{{ false }}">
+                  <div style="display: flex; flex-direction: column; gap: 6px">
+                    <label for="{{op.levelsId}}" style="font-size: 13px; font-weight: 600; color: var(--ink2)">Levels, lowest first</label>
+                    <input id="{{op.levelsId}}" type="text" value="{{op.levels}}" onChange="{{op.onLevels}}" placeholder="e.g. Small, Medium, Large" style="height: 40px; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); padding: 0 12px; font-size: 15px; color: var(--ink)">
+                    <span style="font-size: 12px; color: var(--muted)">Separate with commas. Exported with their rank (1, 2, 3…).</span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{op.isNumber}}" hint-placeholder-val="{{ false }}">
+                  <div style="display: flex; align-items: center; gap: 10px">
+                    <label for="{{op.unitId}}" style="font-size: 13px; font-weight: 600; color: var(--ink2)">Unit</label>
+                    <input id="{{op.unitId}}" type="text" value="{{op.unit}}" onChange="{{op.onUnit}}" placeholder="e.g. ml" style="width: 110px; height: 40px; border-radius: 10px; border: 1.5px solid var(--line2); background: var(--card); padding: 0 12px; font-size: 15px; color: var(--ink)">
+                  </div>
+                </sc-if>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+        <sc-if value="{{canAddOption}}" hint-placeholder-val="{{ true }}">
+          <button onClick="{{addOption}}" style="align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px dashed var(--line3); background: var(--card); display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--ink)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg> Add variable</button>
+        </sc-if>
+        <button onClick="{{toggleAdvanced}}" aria-expanded="{{showAdvanced}}" style="align-self: flex-start; min-height: 44px; border: none; background: none; padding: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ink2)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>
+          Advanced settings
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{advChevron}}deg)"><path d="M6 9l6 6 6-6"></path></svg>
+        </button>
+        <sc-if value="{{showAdvanced}}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 12px; color: var(--muted); margin-top: -6px">Choose what each variable records. Types decide the columns in your exported file.</span>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showCombineSwitch}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px 10px 16px; border: 1.5px solid var(--line); border-radius: 16px">
+        <span style="display: flex; flex-direction: column; gap: 2px">
+          <span id="combine-label" style="font-size: 15px; font-weight: 600">Several variables in one entry</span>
+          <span style="font-size: 12px; color: var(--muted)">Tick e.g. Pee and Poop together, then log them as one change.</span>
+        </span>
+        <button role="switch" aria-checked="{{draftCombine}}" aria-labelledby="combine-label" onClick="{{toggleCombine}}" style="flex: none; width: 51px; height: 31px; border-radius: 16px; border: none; padding: 2px; background: {{combineSwitchBg}}; display: flex; justify-content: {{combineJustify}}">
+          <span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span>
+        </button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isEditingRoutine}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px 10px 16px; border: 1.5px solid var(--line); border-radius: 16px">
+        <span style="display: flex; flex-direction: column; gap: 2px">
+          <span id="pause-label" style="font-size: 15px; font-weight: 600">Pause this habit</span>
+          <span style="font-size: 12px; color: var(--muted)">Paused days don’t count as missed and don’t break your streak.</span>
+        </span>
+        <button role="switch" aria-checked="{{draftPaused}}" aria-labelledby="pause-label" onClick="{{togglePaused}}" style="flex: none; width: 51px; height: 31px; border-radius: 16px; border: none; padding: 2px; background: {{pauseSwitchBg}}; display: flex; justify-content: {{pauseJustify}}">
+          <span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span>
+        </button>
+      </div>
+    </sc-if>
+
+    <button onClick="{{save}}" disabled="{{saveDisabled}}" style="height: 54px; border: none; border-radius: 16px; font-size: 17px; font-weight: 600; background: {{saveBg}}; color: {{saveFg}}">{{saveLabel}}</button>
+    <sc-if value="{{isEditing}}" hint-placeholder-val="{{ false }}">
+      <button onClick="{{remove}}" style="height: 44px; margin-top: -10px; border: none; background: none; font-size: 16px; font-weight: 600; color: var(--danger)">{{deleteLabel}}</button>
+    </sc-if>
+  </div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"screen":{"editor":"enum","options":["today","trackers","add","overview","settings"],"default":"today"},"accent":{"editor":"color","options":["#2563EB","#0F766E","#7C3AED","#111827"],"default":"#2563EB"},"theme":{"editor":"enum","options":["light","dark","system"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const t = new Date();
+    const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    const habits = [
+      { id: 'h1', name: 'Strength training', days: [0, 2, 4], times: ['07:00'], target: 1 },
+      { id: 'h2', name: 'Stretch 5 minutes', days: [0, 1, 2, 3, 4, 5, 6], times: ['08:00', '13:00', '20:00'], target: 3 },
+      { id: 'h3', name: 'Walk 30 minutes', days: [0, 1, 2, 3, 4], times: null, target: 1 },
+      { id: 'h4', name: 'Read 20 minutes', days: [0, 1, 2, 3, 4, 5, 6], times: ['21:30'], target: 1 }
+    ];
+    const rates = { h1: 0.7, h2: 0.75, h3: 0.6, h4: 0.85 };
+    const slots = {};
+    let seed = 11;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 90; i >= 1; i--) {
+      const d = this.addDays(today, -i);
+      const w = this.wd(d);
+      habits.forEach((h) => {
+        if (h.days.indexOf(w) < 0) return;
+        const r = rnd();
+        const arr = [];
+        for (let j = 0; j < h.target; j++) arr.push(false);
+        if (r < rates[h.id]) arr.fill(true);
+        else if (h.target > 1 && r < rates[h.id] + 0.15) {
+          arr.fill(true);
+          arr[Math.floor(rnd() * h.target)] = false;
+        }
+        if (arr.indexOf(true) >= 0) slots[h.id + '|' + this.dkey(d)] = arr;
+      });
+    }
+    slots['h2|' + this.dkey(today)] = [false, true, false];
+    if (habits[0].days.indexOf(this.wd(today)) >= 0) slots['h1|' + this.dkey(today)] = [true];
+    const trackers = [
+      { id: 't1', name: 'Diaper change', combine: true, options: [{ id: 'p', label: 'Pee', type: 'count', unit: '' }, { id: 'k', label: 'Poop', type: 'count', unit: '' }] },
+      { id: 't2', name: 'Feeding', options: [{ id: 'l', label: 'Left', type: 'count', unit: '' }, { id: 'r', label: 'Right', type: 'count', unit: '' }, { id: 'bo', label: 'Bottle', type: 'number', unit: 'ml' }] }
+    ];
+    trackers.push({ id: 't3', name: 'Daily care', options: [{ id: 'c1', label: 'Bath', type: 'count', unit: '' }, { id: 'c2', label: 'Tummy time', type: 'duration', unit: '' }, { id: 'c3', label: 'Vitamin D', type: 'count', unit: '' }, { id: 'c4', label: 'Walk outside', type: 'count', unit: '' }, { id: 'c5', label: 'Nail trim', type: 'count', unit: '' }] });
+    const logs = { t1: [], t2: [], t3: [] };
+    let entryId = 1;
+    for (let i = 89; i >= 0; i--) {
+      const d = this.addDays(today, -i);
+      const n = 6 + Math.floor(rnd() * 4);
+      for (let j = 0; j < n; j++) {
+        const ms = d.getTime() + Math.floor(rnd() * 86400000);
+        const r2 = rnd();
+        if (ms > t.getTime()) continue;
+        if (r2 < 0.6) logs.t1.push({ id: 'e' + entryId++, t: ms, o: 'p' });
+        else if (r2 < 0.8) logs.t1.push({ id: 'e' + entryId++, t: ms, o: 'k' });
+        else { const g = 'g' + entryId; logs.t1.push({ id: 'e' + entryId++, t: ms, o: 'p', g: g }); logs.t1.push({ id: 'e' + entryId++, t: ms, o: 'k', g: g }); }
+      }
+    }
+    for (let i = 89; i >= 0; i--) {
+      const d = this.addDays(today, -i);
+      const n = 7 + Math.floor(rnd() * 3);
+      for (let j = 0; j < n; j++) {
+        const ms = d.getTime() + Math.floor(rnd() * 86400000);
+        const r3 = rnd(), r4 = rnd();
+        if (ms > t.getTime()) continue;
+        if (r3 < 0.38) logs.t2.push({ id: 'e' + entryId++, t: ms, o: 'l' });
+        else if (r3 < 0.76) logs.t2.push({ id: 'e' + entryId++, t: ms, o: 'r' });
+        else logs.t2.push({ id: 'e' + entryId++, t: ms, o: 'bo', v: 60 + 10 * Math.floor(r4 * 7) });
+      }
+    }
+    for (let i = 89; i >= 1; i--) {
+      const d = this.addDays(today, -i);
+      [['c1', 0.4], ['c2', 0.9], ['c3', 0.95], ['c4', 0.6], ['c5', 0.08]].forEach((x) => {
+        if (rnd() < x[1]) {
+          const e = { id: 'e' + entryId++, t: d.getTime() + Math.floor((8 + rnd() * 12) * 3600000), o: x[0] };
+          if (x[0] === 'c2') e.v = 5 + Math.floor(rnd() * 15);
+          logs.t3.push(e);
+        }
+      });
+    }
+    logs.t3.sort((a, b) => a.t - b.t);
+    logs.t1.sort((a, b) => a.t - b.t);
+    logs.t2.sort((a, b) => a.t - b.t);
+    this.state = {
+      trackers: trackers, logs: logs, nextEntry: entryId, openLogs: {},
+      draftKind: 'routine', draftOptions: [], nextOpt: 1, editKind: null, showAdvanced: false, pending: null, timers: {}, backdate: {}, combo: {}, draftCombine: false, editEntry: null, edTime: '', edValue: '', edNote: '', editMode: false, draftPaused: false, openTracker: null, theme: props.theme || 'light', lastBackup: null, backupNote: '', restorePending: null,
+      exportId: null, exportFmt: 'csv', exportRange: 30, exportLayout: 'obs', exportSep: ',', exportNote: '',
+      screen: props.screen || 'today', today: today, sel: today, habits: habits, slots: slots,
+      range: 30, draftName: '', draftDays: [0, 1, 2, 3, 4, 5, 6],
+      draftTimeOn: false, draftTimes: ['08:00'], draftTarget: 1, nextId: 5, editId: null, returnTo: 'today'
+    };
+  }
+  laterTime(t) {
+    const p = (t || '08:00').split(':');
+    const h = (parseInt(p[0], 10) + 4) % 24;
+    return (h < 10 ? '0' : '') + h + ':' + (p[1] || '00');
+  }
+  resizeTimes(times, n) {
+    const out = times.slice(0, n);
+    while (out.length < n) out.push(out.length ? this.laterTime(out[out.length - 1]) : '08:00');
+    return out;
+  }
+  componentDidMount() {
+    this._last = Date.now();
+    this._tick = setInterval(() => {
+      const n = Date.now();
+      if (Object.keys(this.state.timers || {}).length || n - this._last > 30000) { this._last = n; this.forceUpdate(); }
+    }, 1000);
+  }
+  componentWillUnmount() { clearInterval(this._tick); }
+  componentDidUpdate(prev) {
+    if (prev.theme !== this.props.theme) this.setState({ theme: this.props.theme || 'light' });
+    if (prev.screen !== this.props.screen) this.setState({ screen: this.props.screen || 'today' });
+  }
+  dkey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  wd(d) { return (d.getDay() + 6) % 7; }
+  addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  planned(h, d) {
+    if (h.days.indexOf(this.wd(d)) < 0) return false;
+    const t = d.getTime();
+    return !(h.pauses || []).some((p) => t >= p.from && (p.to === null || p.to === undefined || t <= p.to));
+  }
+  slotsOf(h, d) {
+    const saved = this.state.slots[h.id + '|' + this.dkey(d)] || [];
+    const arr = [];
+    for (let i = 0; i < h.target; i++) arr.push(!!saved[i]);
+    return arr;
+  }
+  count(h, d) { return this.slotsOf(h, d).filter(Boolean).length; }
+  isDone(h, d) { return this.count(h, d) >= h.target; }
+  setSlots(h, d, arr) {
+    const slots = Object.assign({}, this.state.slots);
+    const k = h.id + '|' + this.dkey(d);
+    if (arr.indexOf(true) >= 0) slots[k] = arr; else delete slots[k];
+    this.setState({ slots: slots });
+  }
+  setSlot(h, d, i, val) {
+    const arr = this.slotsOf(h, d);
+    arr[i] = val;
+    this.setSlots(h, d, arr);
+  }
+  pad(n) { return (n < 10 ? '0' : '') + n; }
+  hhmm(ms) { const d = new Date(ms); return this.pad(d.getHours()) + ':' + this.pad(d.getMinutes()); }
+  ago(ms) {
+    const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    if (m < 1) return 'just now';
+    if (m < 60) return m + ' min ago';
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + ' h ' + (m % 60) + ' min ago';
+    return Math.floor(h / 24) + ' d ago';
+  }
+  logsByDay(tr) {
+    const map = {};
+    (this.state.logs[tr.id] || []).forEach((e) => {
+      const k = this.dkey(new Date(e.t));
+      (map[k] = map[k] || []).push(e);
+    });
+    return map;
+  }
+  openTrackerEdit(tr, ret) {
+    this.setState({
+      screen: 'add', returnTo: ret, editId: tr.id, editKind: 'tracker', draftKind: 'tracker', draftName: tr.name,
+      draftOptions: tr.options.map((o) => ({ id: o.id, label: o.label, type: o.type || 'count', unit: o.unit || '', levels: o.levels || '' })),
+      showAdvanced: tr.options.some((o) => (o.type || 'count') !== 'count'),
+      draftCombine: !!tr.combine
+    });
+  }
+  openRoutineEdit(h, ret) {
+    this.setState({
+      screen: 'add', returnTo: ret, editId: h.id, editKind: 'routine', draftKind: 'routine',
+      draftName: h.name, draftDays: h.days.slice(),
+      draftTimeOn: !!(h.times && h.times.length),
+      draftTimes: this.resizeTimes(h.times && h.times.length ? h.times : ['08:00'], h.target),
+      draftTarget: h.target, draftPaused: this.isPausedNow(h)
+    });
+  }
+  isPausedNow(h) { return (h.pauses || []).some((p) => p.to === null || p.to === undefined); }
+  bestStreak(h) {
+    const today = this.state.today;
+    let run = 0, best = 0;
+    for (let i = 120; i >= 0; i--) {
+      const d = this.addDays(today, -i);
+      if (!this.planned(h, d)) continue;
+      if (this.isDone(h, d)) { run++; if (run > best) best = run; }
+      else if (i > 0) run = 0;
+    }
+    return best;
+  }
+  saveFile(name, text, mime) {
+    try {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      return true;
+    } catch (err) { return false; }
+  }
+  maxNum(ids, prefix) {
+    let m = 0;
+    ids.forEach((id) => { const n = parseInt(String(id).replace(prefix, ''), 10); if (!isNaN(n) && n > m) m = n; });
+    return m;
+  }
+  eventsOf(list) {
+    const m = {}, out = [];
+    list.forEach((e) => {
+      const k = e.g || e.id;
+      if (!m[k]) { m[k] = { key: k, t: e.t, recs: [] }; out.push(m[k]); }
+      m[k].recs.push(e);
+    });
+    return out;
+  }
+  addGroup(tr, d, items) {
+    const t = this.logTime(tr, d);
+    const base = this.state.nextEntry;
+    const g = items.length > 1 ? 'g' + base : undefined;
+    const recs = items.map((it, i) => {
+      const r = { id: 'e' + (base + i), t: t, o: it.o };
+      if (it.v !== undefined) r.v = it.v;
+      if (g) r.g = g;
+      return r;
+    });
+    const logs = Object.assign({}, this.state.logs);
+    logs[tr.id] = (logs[tr.id] || []).concat(recs).sort((a, b) => a.t - b.t);
+    const backdate = Object.assign({}, this.state.backdate); backdate[tr.id] = 0;
+    this.setState({ logs: logs, nextEntry: base + items.length, backdate: backdate });
+  }
+  logTime(tr, d) {
+    const now = new Date();
+    const isToday = this.dkey(d) === this.dkey(now);
+    const base = isToday ? now.getTime() : new Date(d.getFullYear(), d.getMonth(), d.getDate(), now.getHours(), now.getMinutes()).getTime();
+    return base - ((this.state.backdate || {})[tr.id] || 0) * 60000;
+  }
+  addLog(tr, d, o, v, tFixed) {
+    const t = tFixed !== undefined ? tFixed : this.logTime(tr, d);
+    const entry = { id: 'e' + this.state.nextEntry, t: t, o: o };
+    if (v !== undefined) entry.v = v;
+    const list = (this.state.logs[tr.id] || []).concat([entry]).sort((a, b) => a.t - b.t);
+    const logs = Object.assign({}, this.state.logs);
+    logs[tr.id] = list;
+    const backdate = Object.assign({}, this.state.backdate);
+    backdate[tr.id] = 0;
+    this.setState({ logs: logs, nextEntry: this.state.nextEntry + 1, backdate: backdate });
+  }
+  fmtDur(ms) {
+    const sec = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+    return (h ? h + ':' + this.pad(m) : m) + ':' + this.pad(x);
+  }
+  fmtGap(min) {
+    if (!isFinite(min)) return '–';
+    const m = Math.round(min);
+    if (m < 60) return m + ' min';
+    return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  }
+  saveEntryEdit() {
+    const ed = this.state.editEntry;
+    if (!ed) return;
+    const tr = this.state.trackers.find((x) => x.id === ed.tid);
+    if (!tr) return;
+    const groupSize = (this.state.logs[tr.id] || []).filter((e) => (e.g || e.id) === ed.id).length;
+    const list = (this.state.logs[tr.id] || []).map((e) => {
+      if ((e.g || e.id) !== ed.id) return e;
+      const o = tr.options.find((x) => x.id === e.o);
+      const type = o ? (o.type || 'count') : 'count';
+      const d = new Date(e.t);
+      const parts = String(this.state.edTime || '').split(':');
+      const hh = parseInt(parts[0], 10), mm = parseInt(parts[1], 10);
+      const t = isNaN(hh) || isNaN(mm) ? e.t : new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm).getTime();
+      const next = { id: e.id, t: t, o: e.o };
+      if (e.g) next.g = e.g;
+      if (groupSize > 1) { if (e.v !== undefined) next.v = e.v; }
+      else if (type === 'number' || type === 'duration') {
+        const n = parseFloat(String(this.state.edValue).replace(',', '.'));
+        if (!isNaN(n)) next.v = this.fmtNum(n); else if (e.v !== undefined) next.v = e.v;
+      } else if (type !== 'count') {
+        const v = String(this.state.edValue || '').trim();
+        if (v) next.v = v; else if (e.v !== undefined) next.v = e.v;
+      }
+      const note = String(this.state.edNote || '').trim();
+      if (note) next.note = note;
+      return next;
+    }).sort((a, b) => a.t - b.t);
+    const logs = Object.assign({}, this.state.logs);
+    logs[tr.id] = list;
+    this.setState({ logs: logs, editEntry: null });
+  }
+  removeLog(tr, id) {
+    const logs = Object.assign({}, this.state.logs);
+    logs[tr.id] = (logs[tr.id] || []).filter((e) => (e.g || e.id) !== id);
+    this.setState({ logs: logs, editEntry: null });
+  }
+  ymd(d) { return d.getFullYear() + '-' + this.pad(d.getMonth() + 1) + '-' + this.pad(d.getDate()); }
+  fmtNum(n) { return Math.round(n * 100) / 100; }
+  levelsOf(o) { return (o && o.levels ? o.levels.split(',').map((x) => x.trim()).filter(Boolean) : []); }
+  codeOf(o, v) {
+    const type = o ? (o.type || 'count') : 'count';
+    if (type === 'count') return 1;
+    if (type === 'number' || type === 'duration') return v === undefined ? '' : v;
+    if (type === 'binary') return v === 'Yes' ? 1 : v === 'No' ? 0 : '';
+    if (type === 'ordinal') { const i = this.levelsOf(o).indexOf(v); return i >= 0 ? i + 1 : ''; }
+    return '';
+  }
+  updateOpt(id, patch) {
+    this.setState({ draftOptions: this.state.draftOptions.map((x) => (x.id === id ? Object.assign({}, x, patch) : x)) });
+  }
+  buildExport(tr, range, layout) {
+    const today = this.state.today;
+    const all = (this.state.logs[tr.id] || []).slice().sort((a, b) => a.t - b.t);
+    let start;
+    if (range === 'all') start = all.length ? new Date(new Date(all[0].t).getFullYear(), new Date(all[0].t).getMonth(), new Date(all[0].t).getDate()) : today;
+    else start = this.addDays(today, -(range - 1));
+    const es = all.filter((e) => e.t >= start.getTime());
+    const opt = (oid) => tr.options.find((o) => o.id === oid);
+    if (layout === 'obs') {
+      const header = ['date', 'time', 'tracker'].concat(tr.options.map((o) => {
+        const type = o.type || 'count';
+        if (type === 'number') return o.label + (o.unit ? ' (' + o.unit + ')' : '');
+        if (type === 'duration') return o.label + ' (min)';
+        return o.label;
+      })).concat(['note']);
+      const rows = this.eventsOf(es).map((ev) => {
+        const d = new Date(ev.t);
+        const cells = tr.options.map((o) => {
+          const r = ev.recs.find((x) => x.o === o.id);
+          const type = o.type || 'count';
+          if (type === 'count') return r ? 1 : 0;
+          return r && r.v !== undefined ? r.v : '';
+        });
+        const note = ev.recs.map((x) => x.note).filter(Boolean)[0] || '';
+        return [this.ymd(d), this.hhmm(ev.t), tr.name].concat(cells).concat([note]);
+      });
+      return { header: header, rows: rows };
+    }
+    if (layout === 'long') {
+      const header = ['entry_id', 'date', 'time', 'tracker', 'variable', 'type', 'value', 'code', 'unit', 'note'];
+      const rows = es.map((e) => {
+        const o = opt(e.o), d = new Date(e.t);
+        const type = o ? (o.type || 'count') : 'count';
+        const value = type === 'count' ? 1 : (e.v === undefined ? '' : e.v);
+        return [e.g || e.id, this.ymd(d), this.hhmm(e.t), tr.name, o ? o.label : (tr.options.length ? 'Removed type' : tr.name), type, value, this.codeOf(o, e.v), o && type === 'number' ? (o.unit || '') : type === 'duration' ? 'min' : '', e.note || ''];
+      });
+      return { header: header, rows: rows };
+    }
+    const cols = tr.options.length ? tr.options : [];
+    const header = ['date'].concat(cols.map((o) => {
+      const type = o.type || 'count';
+      if (type === 'number') return o.label + (o.unit ? ' (' + o.unit + ')' : '');
+      if (type === 'duration') return o.label + ' (min)';
+      if (type === 'text') return o.label + ' (notes)';
+      if (type === 'binary') return o.label + ' (yes count)';
+      if (type === 'ordinal') return o.label + ' (levels)';
+      return o.label;
+    })).concat(['total entries']);
+    const byDay = {};
+    es.forEach((e) => { const k = this.ymd(new Date(e.t)); (byDay[k] = byDay[k] || []).push(e); });
+    const rows = [];
+    for (let d = start; d.getTime() <= today.getTime(); d = this.addDays(d, 1)) {
+      const list = byDay[this.ymd(d)] || [];
+      const cells = cols.map((o) => {
+        const mine = list.filter((e) => e.o === o.id);
+        const type = o.type || 'count';
+        if (type === 'number' || type === 'duration') return mine.length ? this.fmtNum(mine.reduce((a, e) => a + (Number(e.v) || 0), 0)) : 0;
+        if (type === 'text' || type === 'ordinal') return mine.map((e) => e.v).filter(Boolean).join('; ');
+        if (type === 'binary') return mine.filter((e) => e.v === 'Yes').length;
+        return mine.length;
+      });
+      rows.push([this.ymd(d)].concat(cells).concat([this.eventsOf(list).length]));
+    }
+    return { header: header, rows: rows };
+  }
+  toCsv(data, sep) {
+    const esc = (v) => {
+      const str = String(v === null || v === undefined ? '' : v);
+      return /[",;\n\r]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
+    };
+    return [data.header].concat(data.rows).map((r) => r.map(esc).join(sep)).join('\r\n');
+  }
+  schedLabel(days) {
+    const sorted = days.slice().sort((a, b) => a - b);
+    const s = sorted.join(',');
+    if (s === '0,1,2,3,4,5,6') return 'Every day';
+    if (s === '0,1,2,3,4') return 'Weekdays';
+    if (s === '5,6') return 'Weekends';
+    const short = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return sorted.map((i) => short[i]).join(' · ');
+  }
+  streak(h, from) {
+    let d = from;
+    if (!this.isDone(h, d)) d = this.addDays(d, -1);
+    let n = 0;
+    for (let i = 0; i < 400; i++) {
+      if (this.planned(h, d)) { if (this.isDone(h, d)) n++; else break; }
+      d = this.addDays(d, -1);
+    }
+    return n;
+  }
+  renderVals() {
+    const s = this.state;
+    let A = this.props.accent ?? '#2563EB';
+    let isDarkEarly = s.theme === 'dark';
+    if (s.theme === 'system') { try { isDarkEarly = window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (err) { isDarkEarly = false; } }
+    if (isDarkEarly && A === '#2563EB') A = '#3B82F6';
+    const LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const LETTER = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const today = s.today, sel = s.sel;
+    const selIsToday = this.dkey(sel) === this.dkey(today);
+    const screen = s.screen;
+    let view = screen === 'add' || screen === 'export' ? (s.returnTo || 'today') : screen;
+    if (view === 'tracker' && !s.trackers.some((x) => x.id === s.openTracker)) view = 'today';
+    const inDetail = view === 'tracker';
+    const onTrackersTab = view === 'trackers' || inDetail;
+
+    const week = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = this.addDays(today, -i);
+      const isSel = this.dkey(d) === this.dkey(sel);
+      const plannedH = s.habits.filter((h) => this.planned(h, d));
+      const allDone = plannedH.length > 0 && plannedH.every((h) => this.isDone(h, d));
+      week.push({
+        letter: LETTER[this.wd(d)], num: d.getDate(), isSel: isSel,
+        aria: LONG[this.wd(d)] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()],
+        bg: isSel ? A : 'transparent', fg: isSel ? '#FFFFFF' : 'var(--ink)',
+        letterColor: isSel ? A : 'var(--muted)', dot: allDone ? A : 'transparent',
+        pick: () => this.setState({ sel: d })
+      });
+    }
+
+    const plannedSel = s.habits.filter((h) => this.planned(h, sel)).slice().sort((a, b) => {
+      const ta = a.times ? a.times[0] : null, tb = b.times ? b.times[0] : null;
+      if (ta && tb) return ta < tb ? -1 : ta > tb ? 1 : 0;
+      if (ta) return -1;
+      if (tb) return 1;
+      return 0;
+    });
+    const scheduled = plannedSel.map((h) => {
+      const sl = this.slotsOf(h, sel);
+      const c = sl.filter(Boolean).length;
+      const done = c >= h.target;
+      const multi = h.target > 1;
+      const n = this.streak(h, sel);
+      const pips = [];
+      for (let i = 0; i < h.target; i++) pips.push({ bg: i < c ? A : 'var(--line)' });
+      const times = h.times && h.times.length ? h.times : null;
+      const chips = [];
+      if (multi && times) {
+        for (let i = 0; i < h.target; i++) {
+          const on = sl[i];
+          const label = times[i] || '–';
+          chips.push({
+            label: label, on: on,
+            aria: label + (on ? ', done. Tap to undo' : ', not done. Tap to check'),
+            bg: on ? A : 'var(--card)', fg: on ? '#FFFFFF' : 'var(--ink2)', border: on ? A : 'var(--line2)',
+            checkDisplay: on ? 'inline' : 'none',
+            toggle: () => this.setSlot(h, sel, i, !on)
+          });
+        }
+      }
+      return {
+        name: h.name, schedule: this.schedLabel(h.days),
+        hasTime: !multi && !!times, time: times ? times[0] : '',
+        isMulti: multi, count: c, target: h.target, pips: pips,
+        hasChips: multi && !!times, showPips: multi && !times, chips: chips,
+        done: done,
+        aria: multi
+          ? h.name + ', ' + c + ' of ' + h.target + ' done' + (done ? '' : '. Tap to add one')
+          : h.name + (done ? ', done. Tap to undo' : ', not done. Tap to check'),
+        boxBg: done ? A : 'var(--card)',
+        boxBorder: done || c > 0 ? A : 'var(--line3)',
+        checkOpacity: done ? 1 : 0,
+        showNum: multi && c > 0 && !done,
+        streak: n > 0 ? n + ' in a row' : '', streakColor: done ? A : 'var(--muted)',
+        chipsAria: h.name + ' times',
+        edit: () => this.openRoutineEdit(h, 'today'), editAria: 'Edit ' + h.name,
+        undoAria: h.name + ', done. Tap to undo' + (multi ? ' the last one' : ''),
+        undo: () => {
+          const i = sl.lastIndexOf(true);
+          if (i >= 0) this.setSlot(h, sel, i, false);
+        },
+        showMinus: multi && !times && c > 0,
+        minusAria: 'Remove one from ' + h.name,
+        minus: () => {
+          const i = sl.lastIndexOf(true);
+          if (i >= 0) this.setSlot(h, sel, i, false);
+        },
+        tap: () => {
+          if (multi) {
+            const i = sl.indexOf(false);
+            if (i >= 0) this.setSlot(h, sel, i, true);
+          } else this.setSlot(h, sel, 0, !done);
+        }
+      };
+    });
+    const doneCount = scheduled.filter((x) => x.done).length;
+    const others = s.habits.filter((h) => !this.planned(h, sel)).map((h) => ({ name: h.name, schedule: this.isPausedNow(h) && h.days.indexOf(this.wd(sel)) >= 0 ? 'Paused' : this.schedLabel(h.days) }));
+
+    const OPT = [A, '#EA580C', '#64748B', '#7C3AED', '#0D9488', '#DB2777', '#B45309', '#0891B2', '#4D7C0F', '#DC2626'];
+    const SHORT_M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const optInfo = (tr) => {
+      const colorOf = (oid) => { const i = tr.options.findIndex((o) => o.id === oid); return i >= 0 ? OPT[i % OPT.length] : (tr.options.length ? 'var(--line3)' : A); };
+      const labelOf = (oid) => { const o = tr.options.find((x) => x.id === oid); return o ? o.label : (tr.options.length ? 'Removed type' : 'Logged'); };
+      return { colorOf: colorOf, labelOf: labelOf };
+    };
+    const trackersToday = s.trackers.filter((tr) => !inDetail || tr.id === s.openTracker).map((tr) => {
+      const info = optInfo(tr);
+      const byDay = this.logsByDay(tr);
+      const recsDay = (byDay[this.dkey(sel)] || []).slice().sort((a, b) => a.t - b.t);
+      const evs = this.eventsOf(recsDay).sort((a, b) => b.t - a.t);
+      const all = s.logs[tr.id] || [];
+      const allEv = this.eventsOf(all);
+      const lastEv = allEv.length ? allEv.reduce((m, x) => (x.t > m.t ? x : m), allEv[0]) : null;
+      const evLabel = (ev) => ev.recs.map((e) => {
+        const o = tr.options.find((x) => x.id === e.o);
+        const type = o ? (o.type || 'count') : 'count';
+        const unit = type === 'number' ? (o.unit || '') : type === 'duration' ? 'min' : '';
+        return info.labelOf(e.o) + (e.v !== undefined && e.v !== '' ? ' ' + e.v + (unit ? ' ' + unit : '') : '');
+      }).join(' + ');
+      let lastLabel;
+      if (selIsToday) lastLabel = lastEv ? 'Last: ' + this.hhmm(lastEv.t) + ' · ' + evLabel(lastEv) + ' · ' + this.ago(lastEv.t) : 'Nothing logged yet';
+      else lastLabel = evs.length ? 'Last that day: ' + this.hhmm(evs[0].t) + ' · ' + evLabel(evs[0]) : 'Nothing logged this day';
+      const nowMs = Date.now();
+      const combine = !!tr.combine && tr.options.length > 1;
+      const lastOf = (oid) => { for (let i = all.length - 1; i >= 0; i--) if (all[i].o === oid) return all[i]; return null; };
+      const countOf = (oid) => recsDay.filter((e) => e.o === oid).length;
+      const sinceOf = (oid) => { const l = lastOf(oid); return l ? 'last ' + this.ago(l.t) : 'not logged yet'; };
+      const buttons = tr.options.length
+        ? tr.options.map((o, i) => {
+          const type = o.type || 'count';
+          const col = OPT[i % OPT.length];
+          const key = tr.id + '|' + o.id;
+          const start = (s.timers || {})[key];
+          const running = type === 'duration' && start !== undefined;
+          const tag = ({ number: o.unit ? 'amount in ' + o.unit : 'amount', duration: 'timer', binary: 'yes / no', ordinal: 'scale', text: 'note' })[type];
+          return {
+            label: o.label, color: col,
+            display: running ? 'Stop ' + this.fmtDur(nowMs - start) : o.label,
+            isRunning: running, isTimer: type === 'duration' && !running, isPlain: type !== 'duration',
+            bg: running ? col : 'var(--card)', fg: running ? '#FFFFFF' : 'var(--ink)',
+            border: running ? col : 'var(--line)',
+            iconBg: running ? 'rgba(255,255,255,0.22)' : col, iconFg: '#FFFFFF',
+            sub: running ? 'Running · tap to stop' : (tag ? tag + ' · ' : '') + (selIsToday ? sinceOf(o.id) : countOf(o.id) + ' this day'),
+            subColor: running ? 'rgba(255,255,255,0.9)' : 'var(--muted)',
+            right: running ? this.fmtDur(nowMs - start) : String(countOf(o.id)),
+            aria: running ? 'Stop ' + o.label + ' timer' : type === 'duration' ? 'Start ' + o.label + ' timer' : 'Log ' + o.label,
+            log: () => {
+              if (type === 'count') return this.addLog(tr, sel, o.id);
+              if (type === 'duration') {
+                const timers = Object.assign({}, this.state.timers);
+                if (running) {
+                  delete timers[key];
+                  const mins = Math.max(1, Math.round((Date.now() - start) / 60000));
+                  this.setState({ timers: timers });
+                  return this.addLog(tr, sel, o.id, mins, start);
+                }
+                timers[key] = Date.now() - ((this.state.backdate || {})[tr.id] || 0) * 60000;
+                const backdate = Object.assign({}, this.state.backdate); backdate[tr.id] = 0;
+                return this.setState({ timers: timers, backdate: backdate });
+              }
+              this.setState({ pending: { tid: tr.id, oid: o.id, value: '' } });
+            }
+          };
+        })
+        : [{ label: 'Log', display: 'Log', color: A, isRunning: false, isTimer: false, isPlain: true, bg: 'var(--card)', fg: 'var(--ink)', border: 'var(--line)', iconBg: A, iconFg: '#FFFFFF', sub: selIsToday && all.length ? 'last ' + this.ago(all[all.length - 1].t) : 'tap to log', subColor: 'var(--muted)', right: String(recsDay.length), aria: 'Log ' + tr.name, log: () => this.addLog(tr, sel, null) }];
+
+      // combined entry draft
+      const combo = (s.combo || {})[tr.id] || {};
+      const setCombo = (next) => { const c = Object.assign({}, this.state.combo); c[tr.id] = next; this.setState({ combo: c }); };
+      const chips = tr.options.map((o, i) => {
+        const on = Object.prototype.hasOwnProperty.call(combo, o.id);
+        const col = OPT[i % OPT.length];
+        return {
+          label: o.label, on: on, off: !on, color: col,
+          bg: on ? col : 'var(--card)', fg: on ? '#FFFFFF' : 'var(--ink)',
+          border: on ? col : 'var(--line)',
+          iconBg: on ? 'rgba(255,255,255,0.22)' : 'var(--card)', iconFg: '#FFFFFF', boxBorder: on ? 'rgba(255,255,255,0.7)' : col,
+          sub: selIsToday ? sinceOf(o.id) : countOf(o.id) + ' this day', subColor: on ? 'rgba(255,255,255,0.9)' : 'var(--muted)',
+          right: String(countOf(o.id)),
+          aria: o.label,
+          toggle: () => {
+            const c = Object.assign({}, (this.state.combo || {})[tr.id] || {});
+            if (on) delete c[o.id]; else c[o.id] = (o.type || 'count') === 'count' ? true : '';
+            setCombo(c);
+          }
+        };
+      });
+      let comboOk = Object.keys(combo).length > 0;
+      const comboFields = tr.options.filter((o) => Object.prototype.hasOwnProperty.call(combo, o.id) && (o.type || 'count') !== 'count').map((o) => {
+        const type = o.type;
+        const val = combo[o.id];
+        let choices = type === 'binary' ? ['Yes', 'No'] : type === 'ordinal' ? this.levelsOf(o) : null;
+        if (choices && !choices.length) choices = null;
+        const isNum = type === 'number' || type === 'duration';
+        const ok = choices ? choices.indexOf(val) >= 0 : isNum ? !isNaN(parseFloat(String(val).replace(',', '.'))) : String(val).trim().length > 0;
+        if (!ok) comboOk = false;
+        return {
+          id: 'cf-' + tr.id + '-' + o.id,
+          label: o.label + (type === 'duration' ? ' (minutes)' : type === 'number' && o.unit ? ' (' + o.unit + ')' : ''),
+          isInput: !choices, isChoice: !!choices,
+          inputType: isNum ? 'number' : 'text', value: choices ? '' : String(val),
+          placeholder: isNum ? 'Amount' : 'Write a short note',
+          onChange: (e) => { const c = Object.assign({}, (this.state.combo || {})[tr.id] || {}); c[o.id] = e.target.value; setCombo(c); },
+          choiceCols: choices ? Math.min(choices.length, 3) : 1,
+          choices: (choices || []).map((ch) => ({
+            label: ch, on: val === ch,
+            bg: val === ch ? A : 'var(--card)', fg: val === ch ? '#FFFFFF' : 'var(--ink)', border: val === ch ? A : 'var(--line2)',
+            pick: () => { const c = Object.assign({}, (this.state.combo || {})[tr.id] || {}); c[o.id] = ch; setCombo(c); }
+          }))
+        };
+      });
+      const picked = tr.options.filter((o) => Object.prototype.hasOwnProperty.call(combo, o.id));
+
+      const bd = (s.backdate || {})[tr.id] || 0;
+      const whens = [[0, 'Now'], [5, '5m ago'], [15, '15m ago'], [30, '30m ago']].map((w) => ({
+        label: w[1], on: bd === w[0],
+        bg: bd === w[0] ? A : 'var(--card)', fg: bd === w[0] ? '#FFFFFF' : 'var(--ink2)', border: bd === w[0] ? A : 'var(--line2)',
+        pick: () => { const b = Object.assign({}, this.state.backdate); b[tr.id] = w[0]; this.setState({ backdate: b }); }
+      }));
+      const nowD = new Date();
+      const ticks = evs.map((ev) => { const d = new Date(ev.t); return { left: ((d.getHours() * 60 + d.getMinutes()) / 1440 * 100).toFixed(2), color: ev.recs.length > 1 ? 'var(--ink)' : info.colorOf(ev.recs[0].o) }; });
+      const open = !!s.openLogs[tr.id];
+      const pend = s.pending && s.pending.tid === tr.id ? s.pending : null;
+      const pOpt = pend ? tr.options.find((o) => o.id === pend.oid) : null;
+      const pIdx = pOpt ? tr.options.indexOf(pOpt) : 0;
+      const pIsNum = pOpt && pOpt.type === 'number';
+      let pChoices = pOpt && pOpt.type === 'binary' ? ['Yes', 'No'] : pOpt && pOpt.type === 'ordinal' ? this.levelsOf(pOpt) : null;
+      if (pChoices && !pChoices.length) pChoices = null;
+      const pVal = pend ? pend.value : '';
+      const pParsed = pIsNum ? parseFloat(String(pVal).replace(',', '.')) : String(pVal).trim();
+      const pOk = pIsNum ? !isNaN(pParsed) : pParsed.length > 0;
+      return {
+        isCombo: combine, isSingle: !combine,
+        expanded: inDetail || tr.options.length <= 3, collapsed: !inDetail && tr.options.length > 3,
+        open: () => this.setState({ screen: 'tracker', openTracker: tr.id }),
+        openAria: 'Open ' + tr.name + ' to log',
+        swatches: tr.options.map((o, i) => ({ color: OPT[i % OPT.length] })),
+        varSummary: tr.options.length + ' variables · tap to log',
+        chips: chips, comboFields: comboFields, hasComboFields: comboFields.length > 0,
+        comboAria: 'Variables for this entry',
+        comboHint: 'Tick everything that applies, then log it as one entry.',
+        comboLabel: picked.length ? 'Log ' + picked.map((o) => o.label).join(' + ') : 'Tick at least one',
+        comboDisabled: !comboOk, comboBg: comboOk ? A : 'var(--line)', comboFg: comboOk ? '#FFFFFF' : 'var(--muted2)',
+        logCombo: () => {
+          if (!comboOk) return;
+          const items = picked.map((o) => {
+            const type = o.type || 'count';
+            const raw = combo[o.id];
+            if (type === 'count') return { o: o.id };
+            if (type === 'number' || type === 'duration') return { o: o.id, v: this.fmtNum(parseFloat(String(raw).replace(',', '.'))) };
+            return { o: o.id, v: String(raw).trim() };
+          });
+          this.addGroup(tr, sel, items);
+          const c = Object.assign({}, this.state.combo); c[tr.id] = {}; this.setState({ combo: c });
+        },
+        hasPending: !!pOpt && !combine,
+        pendingId: 'pending-' + tr.id,
+        pendingLabel: pOpt ? pOpt.label + (pChoices ? ': pick one' : pIsNum ? ': how much?' : ': note') : '',
+        pendingIsChoice: !!pChoices, pendingIsInput: !pChoices,
+        choiceCols: pChoices ? Math.min(Math.max(pChoices.length, 1), 3) : 1,
+        pendingChoices: (pChoices || []).map((c) => ({ label: c, pick: () => { this.addLog(tr, sel, pOpt.id, c); this.setState({ pending: null }); } })),
+        actionCols: pChoices ? 1 : 2, saveDisplay: pChoices ? 'none' : 'block',
+        pendingType: pIsNum ? 'number' : 'text',
+        pendingPlaceholder: pIsNum ? 'Amount' : 'Write a short note',
+        pendingValue: pVal, pendingUnit: pOpt && pIsNum ? (pOpt.unit || '') : '',
+        hasUnit: !!(pOpt && pIsNum && pOpt.unit),
+        pendingColor: OPT[pIdx % OPT.length],
+        onPending: (e) => this.setState({ pending: Object.assign({}, this.state.pending, { value: e.target.value }) }),
+        cancelPending: () => this.setState({ pending: null }),
+        pendingDisabled: !pOk, saveBg: pOk ? A : 'var(--line)', saveFg: pOk ? '#FFFFFF' : 'var(--muted2)',
+        savePending: () => { if (!pOk) return; this.addLog(tr, sel, pOpt.id, pIsNum ? this.fmtNum(pParsed) : pParsed); this.setState({ pending: null }); },
+        name: tr.name, lastLabel: lastLabel, count: evs.length, dayWord: selIsToday ? 'today' : 'this day',
+        hasBreakdown: false,
+        breakdown: tr.options.map((o, i) => {
+          const last = lastOf(o.id);
+          return { label: o.label, color: OPT[i % OPT.length], count: recsDay.filter((e) => e.o === o.id).length, since: selIsToday ? (last ? 'last ' + this.ago(last.t) : 'never') : '' };
+        }),
+        ticks: ticks, showNow: selIsToday, nowLeft: ((nowD.getHours() * 60 + nowD.getMinutes()) / 1440 * 100).toFixed(2),
+        timelineAria: evs.length + ' entries placed on a 24-hour line' + (evs.length ? ', from ' + this.hhmm(evs[evs.length - 1].t) + ' to ' + this.hhmm(evs[0].t) : ''),
+        whens: whens,
+        edit: () => this.openTrackerEdit(tr, inDetail ? 'tracker' : 'trackers'), editAria: 'Edit ' + tr.name,
+        buttons: buttons, cols: Math.min(Math.max(tr.options.length, 1), 3),
+        hasEntries: evs.length > 0, noEntries: evs.length === 0,
+        showLog: open, chevron: open ? 180 : 0,
+        logTitle: (selIsToday ? "Today's log" : 'Log for this day'),
+        logToggle: open ? 'Hide' : 'Show ' + evs.length,
+        toggleLog: () => { const o = Object.assign({}, this.state.openLogs); o[tr.id] = !o[tr.id]; this.setState({ openLogs: o }); },
+        entries: evs.map((ev) => {
+          const single = ev.recs.length === 1;
+          const e = ev.recs[0];
+          const o = single ? tr.options.find((x) => x.id === e.o) : null;
+          const type = o ? (o.type || 'count') : 'count';
+          const unit = type === 'number' ? (o.unit || '') : type === 'duration' ? 'min' : '';
+          const label = evLabel(ev);
+          const time = this.hhmm(ev.t);
+          const note = ev.recs.map((x) => x.note).filter(Boolean)[0] || '';
+          const editing = !!(s.editEntry && s.editEntry.id === ev.key);
+          let choices = single && type === 'binary' ? ['Yes', 'No'] : single && type === 'ordinal' ? this.levelsOf(o) : [];
+          if (choices.length && e.v && choices.indexOf(e.v) < 0) choices = [e.v].concat(choices);
+          return {
+            time: time, label: label, color: single ? info.colorOf(e.o) : 'var(--ink)',
+            note: note, hasNote: !!note,
+            aria: 'Edit ' + label + ' at ' + time, editing: editing,
+            timeId: 'et-' + ev.key, valueId: 'ev-' + ev.key, noteId: 'en-' + ev.key,
+            hasValueInput: single && (type === 'number' || type === 'duration' || type === 'text'),
+            hasValueChoice: choices.length > 0,
+            valueType: type === 'text' ? 'text' : 'number',
+            valueLabel: type === 'duration' ? 'Minutes' : type === 'number' ? 'Amount' + (unit ? ' (' + unit + ')' : '') : type === 'text' ? 'Text' : 'Value',
+            choices: choices.map((c) => ({ value: c })),
+            openEdit: () => this.setState(editing ? { editEntry: null } : { editEntry: { tid: tr.id, id: ev.key }, edTime: time, edValue: single && e.v !== undefined ? String(e.v) : '', edNote: note }),
+            remove: () => this.removeLog(tr, ev.key)
+          };
+        })
+      };
+    });
+
+    const r = s.range;
+    const days = [];
+    for (let i = r - 1; i >= 0; i--) days.push(this.addDays(today, -i));
+    let oDone = 0, oPlanned = 0;
+    const stats = s.habits.map((h) => {
+      let p = 0, dn = 0;
+      const dots = days.map((d) => {
+        const pl = this.planned(h, d), c = this.count(h, d);
+        if (pl) { p++; if (c >= h.target) dn++; }
+        if (c >= h.target) return { bg: A, border: 'none' };
+        if (c > 0) return { bg: 'var(--card)', border: '2.5px solid ' + A };
+        if (pl) return { bg: 'var(--card)', border: '1.5px solid var(--muted2)' };
+        return { bg: 'var(--empty)', border: 'none' };
+      });
+      oDone += dn; oPlanned += p;
+      const n = this.streak(h, today);
+      const pct = p ? Math.round((dn / p) * 100) : 0;
+      const meta = [this.schedLabel(h.days)];
+      if (h.target > 1) meta.push(h.target + '× a day');
+      if (h.times && h.times.length) meta.push(h.times.join(', '));
+      meta.push(n > 0 ? 'Current streak ' + n : 'No current streak');
+      const best = this.bestStreak(h);
+      if (best > 0) meta.push('Best ' + best);
+      if (this.isPausedNow(h)) meta.unshift('Paused');
+      return {
+        name: h.name, done: dn, planned: p, pct: pct, dots: dots,
+        aria: h.name + ': fully done ' + dn + ' of ' + p + ' planned days',
+        meta: meta.join(' · '),
+        editAria: 'Edit ' + h.name,
+        edit: () => this.openRoutineEdit(h, 'overview')
+      };
+    });
+    const bw = r === 7 ? { w: 34, g: 8 } : r === 30 ? { w: 7, g: 3 } : { w: 2, g: 1 };
+    const CH = 80;
+    const trackerStats = s.trackers.map((tr) => {
+      const byDay = this.logsByDay(tr);
+      const perDay = days.map((d) => byDay[this.dkey(d)] || []);
+      const perDayEv = perDay.map((x) => this.eventsOf(x));
+      const max = Math.max(1, ...perDayEv.map((x) => x.length));
+      const total = perDayEv.reduce((a, x) => a + x.length, 0);
+      const groups = tr.options.length ? tr.options.map((o) => o.id).concat(['__other']) : ['__all'];
+      const inRange = (s.logs[tr.id] || []).filter((e) => e.t >= days[0].getTime()).sort((a, b) => a.t - b.t);
+      const meanGap = (list) => (list.length > 1 ? (list[list.length - 1].t - list[0].t) / (list.length - 1) / 60000 : NaN);
+      const gapAll = meanGap(this.eventsOf(inRange));
+      const bars = perDay.map((recs, di) => {
+        const evCount = perDayEv[di].length;
+        const h = Math.round((evCount / max) * CH);
+        const day = days[di];
+        const segs = [];
+        let used = 0;
+        const recTotal = recs.length || 1;
+        groups.forEach((g, gi) => {
+          const n = g === '__all' ? recs.length : g === '__other' ? recs.filter((e) => !tr.options.some((o) => o.id === e.o)).length : recs.filter((e) => e.o === g).length;
+          if (!n) return;
+          const sh = Math.round((n / recTotal) * h);
+          segs.push({ h: sh, color: g === '__all' ? A : g === '__other' ? 'var(--line3)' : OPT[gi % OPT.length] });
+          used += sh;
+        });
+        if (segs.length) segs[segs.length - 1].h += h - used;
+        return {
+          h: h, segs: segs,
+          aria: day.getDate() + ' ' + SHORT_M[day.getMonth()] + ': ' + evCount + ' entries. Open this day',
+          open: () => this.setState({ sel: day, screen: 'trackers' })
+        };
+      });
+      const breakdown = tr.options.map((o, i) => {
+        const mine = inRange.filter((e) => e.o === o.id);
+        const n = mine.length;
+        let extra = '';
+        if (o.type === 'number') extra = ' · ' + this.fmtNum(mine.reduce((b, e) => b + (Number(e.v) || 0), 0)) + (o.unit ? ' ' + o.unit : '');
+        if (o.type === 'binary') { const yes = mine.filter((e) => e.v === 'Yes').length; extra = ' · yes ' + yes + ', no ' + (n - yes); }
+        if (o.type === 'duration') extra = ' · ' + this.fmtGap(mine.reduce((b, e) => b + (Number(e.v) || 0), 0)) + ' total';
+        const g = meanGap(mine);
+        return { label: o.label, color: OPT[i % OPT.length], count: n, pct: total ? Math.round((n / total) * 100) : 0, extra: extra, gap: isFinite(g) ? 'every ' + this.fmtGap(g) : '' };
+      });
+      const avg = (total / r).toFixed(1);
+      const d0 = days[0];
+      return {
+        name: tr.name, total: total, max: max === 1 && total === 0 ? 0 : max,
+        avgLabel: avg + ' per day · every ' + this.fmtGap(gapAll) + ' on average',
+        aria: tr.name + ': ' + total + ' entries in the last ' + r + ' days, ' + avg + ' per day on average. Tap a bar to open that day',
+        bars: bars, breakdown: breakdown, hasBreakdown: tr.options.length > 0,
+        startLabel: d0.getDate() + ' ' + SHORT_M[d0.getMonth()],
+        editAria: 'Edit ' + tr.name,
+        exportAria: 'Export ' + tr.name,
+        openExport: () => this.setState({ screen: 'export', returnTo: 'overview', exportId: tr.id, exportNote: '' }),
+        edit: () => this.openTrackerEdit(tr, 'overview')
+      };
+    });
+    const geo = r === 7 ? { size: 34, gap: 8, cols: 7, rad: 9 } : r === 30 ? { size: 16, gap: 4, cols: 15, rad: 4 } : { size: 7, gap: 3, cols: 30, rad: 2 };
+    const ranges = [[7, 'Week'], [30, 'Month'], [90, '3 months']].map((x) => ({
+      label: x[1], on: r === x[0], bg: r === x[0] ? 'var(--card)' : 'transparent', fg: r === x[0] ? 'var(--ink)' : 'var(--ink2)',
+      pick: () => this.setState({ range: x[0] })
+    }));
+
+    let isDark = s.theme === 'dark';
+    if (s.theme === 'system') { try { isDark = window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (err) { isDark = false; } }
+    const exTr = s.trackers.find((x) => x.id === s.exportId) || null;
+    const exData = exTr ? this.buildExport(exTr, s.exportRange, s.exportLayout) : null;
+    const seg = (on, label, pick) => ({ label: label, on: on, bg: on ? 'var(--card)' : 'transparent', fg: on ? 'var(--ink)' : 'var(--ink2)', pick: pick });
+    const isTr = s.draftKind === 'tracker';
+    const valid = s.draftName.trim().length > 0 && (isTr || s.draftDays.length > 0);
+    const draftDays = LETTER.map((l, i) => {
+      const on = s.draftDays.indexOf(i) >= 0;
+      return {
+        letter: l, label: LONG[i], on: on,
+        bg: on ? A : 'var(--card)', fg: on ? '#FFFFFF' : 'var(--ink2)', border: on ? A : 'var(--line2)',
+        toggle: () => this.setState({ draftDays: on ? s.draftDays.filter((x) => x !== i) : s.draftDays.concat([i]) })
+      };
+    });
+    const presets = [['Every day', [0, 1, 2, 3, 4, 5, 6]], ['Weekdays', [0, 1, 2, 3, 4]], ['Weekends', [5, 6]]].map((p) => ({
+      label: p[0], pick: () => this.setState({ draftDays: p[1].slice() })
+    }));
+
+    return {
+      accent: A,
+      themeClass: isDark ? 'ht-dark' : 'ht-light',
+      themes: [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map((x) => seg(s.theme === x[0], x[1], () => this.setState({ theme: x[0] }))),
+      isSettings: view === 'settings',
+      settingsTabColor: view === 'settings' ? A : 'var(--muted)', settingsCurrent: view === 'settings' ? 'page' : 'false',
+      goSettings: () => this.setState({ screen: 'settings', editId: null }),
+      lastBackupLabel: s.lastBackup ? 'Last backup: ' + this.ymd(new Date(s.lastBackup)) + ' ' + this.hhmm(s.lastBackup) : 'No backup saved yet',
+      hasBackupNote: !!s.backupNote, backupNote: s.backupNote,
+      saveBackup: () => {
+        const data = { app: 'habit-tracker', version: 1, savedAt: new Date().toISOString(), habits: s.habits, slots: s.slots, trackers: s.trackers, logs: s.logs };
+        const name = 'habit-tracker-backup_' + this.ymd(new Date()) + '.json';
+        const ok = this.saveFile(name, JSON.stringify(data, null, 2), 'application/json');
+        this.setState(ok ? { lastBackup: Date.now(), backupNote: 'Saved ' + name } : { backupNote: 'Downloads are blocked in this preview. The working app will save the file.' });
+      },
+      onRestoreFile: (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result));
+            if (data.app !== 'habit-tracker' || !Array.isArray(data.habits) || !Array.isArray(data.trackers)) throw new Error('bad');
+            this.setState({ restorePending: data, backupNote: '' });
+          } catch (err) { this.setState({ restorePending: null, backupNote: 'That file isn’t a backup from this app.' }); }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      },
+      hasRestorePending: !!s.restorePending,
+      restoreText: s.restorePending ? 'Replace everything on this phone with the backup from ' + String(s.restorePending.savedAt || '').slice(0, 10) + ' (' + s.restorePending.habits.length + ' routines, ' + s.restorePending.trackers.length + ' trackers)?' : '',
+      cancelRestore: () => this.setState({ restorePending: null }),
+      confirmRestore: () => {
+        const d = s.restorePending;
+        if (!d) return;
+        const allEntryIds = [];
+        Object.keys(d.logs || {}).forEach((k) => (d.logs[k] || []).forEach((e) => allEntryIds.push(e.id)));
+        const ids = d.habits.map((x) => x.id).concat(d.trackers.map((x) => x.id));
+        this.setState({
+          habits: d.habits, slots: d.slots || {}, trackers: d.trackers, logs: d.logs || {},
+          nextId: Math.max(this.maxNum(ids, /^[a-z]+/), s.nextId) + 1,
+          nextEntry: Math.max(this.maxNum(allEntryIds, 'e'), s.nextEntry) + 1,
+          restorePending: null, editEntry: null, pending: null, timers: {},
+          backupNote: 'Backup restored.'
+        });
+      },
+      showCombineSwitch: isTr && s.draftOptions.length > 1, draftCombine: !!s.draftCombine,
+      toggleCombine: () => this.setState({ draftCombine: !s.draftCombine }),
+      combineSwitchBg: s.draftCombine ? A : 'var(--soff)', combineJustify: s.draftCombine ? 'flex-end' : 'flex-start',
+      editMode: !!s.editMode, editModeLabel: s.editMode ? 'Done' : 'Edit', editModeColor: s.editMode ? A : 'var(--ink)',
+      toggleEditMode: () => this.setState({ editMode: !s.editMode }),
+      isEditingRoutine: !!s.editId && s.editKind === 'routine', draftPaused: !!s.draftPaused,
+      togglePaused: () => this.setState({ draftPaused: !s.draftPaused }),
+      pauseSwitchBg: s.draftPaused ? A : 'var(--soff)', pauseJustify: s.draftPaused ? 'flex-end' : 'flex-start',
+      edTime: s.edTime, edValue: s.edValue, edNote: s.edNote,
+      onEdTime: (e) => this.setState({ edTime: e.target.value }),
+      onEdValue: (e) => this.setState({ edValue: e.target.value }),
+      onEdNote: (e) => this.setState({ edNote: e.target.value }),
+      closeEntryEdit: () => this.setState({ editEntry: null }),
+      saveEntryEdit: () => this.saveEntryEdit(),
+      hasTrackers: s.trackers.length > 0, trackersToday: trackersToday, trackerStats: trackerStats,
+      barW: bw.w, barGap: bw.g,
+      isTrackerDraft: isTr, isRoutineDraft: !isTr, showKindPicker: !s.editId,
+      kinds: [['routine', 'Routine'], ['tracker', 'Tracker']].map((k) => ({
+        label: k[1], on: s.draftKind === k[0],
+        bg: s.draftKind === k[0] ? 'var(--card)' : 'transparent', fg: s.draftKind === k[0] ? 'var(--ink)' : 'var(--ink2)',
+        pick: () => {
+          if (k[0] === 'tracker' && s.draftOptions.length === 0) {
+            this.setState({ draftKind: 'tracker', draftOptions: [{ id: 'n' + s.nextOpt, label: '', type: 'count', unit: '' }, { id: 'n' + (s.nextOpt + 1), label: '', type: 'count', unit: '' }], nextOpt: s.nextOpt + 2 });
+          } else this.setState({ draftKind: k[0] });
+        }
+      })),
+      kindHint: isTr ? 'No plan. Log it whenever it happens, as often as you like.' : 'Planned days. Check it off when it’s done.',
+      namePlaceholder: isTr ? 'e.g. Diaper change' : 'e.g. Stretch 10 minutes',
+      draftOptions: s.draftOptions.map((o, i) => ({
+        label: o.label, color: OPT[i % OPT.length],
+        aria: 'Button ' + (i + 1) + ' name',
+        placeholder: i === 0 ? 'e.g. Pee' : i === 1 ? 'e.g. Poop' : 'Name',
+        onChange: (e) => this.updateOpt(o.id, { label: e.target.value }),
+        showAdv: !!s.showAdvanced,
+        typeAria: 'Type of ' + (o.label || 'variable ' + (i + 1)),
+        types: [['count', 'Count'], ['number', 'Number'], ['duration', 'Timer'], ['binary', 'Yes/No'], ['ordinal', 'Scale'], ['text', 'Text']].map((ty) => {
+          const on = (o.type || 'count') === ty[0];
+          return { label: ty[1], on: on, bg: on ? 'var(--card)' : 'transparent', fg: on ? 'var(--ink)' : 'var(--ink2)', pick: () => this.updateOpt(o.id, { type: ty[0] }) };
+        }),
+        typeHint: ({ duration: 'Timer: tap to start, tap again to stop. Saved in minutes.', number: 'Number: tap, then enter an amount, e.g. 120 ml.', text: 'Text: tap, then write a short note.', binary: 'Yes/No (binary): tap, then answer yes or no.', ordinal: 'Scale (ordinal): tap, then pick a level from your ordered list.' })[o.type || 'count'] || 'Count: tap to log one. Counted per day.',
+        isOrdinal: o.type === 'ordinal', levels: o.levels || '', levelsId: 'levels-' + o.id,
+        onLevels: (e) => this.updateOpt(o.id, { levels: e.target.value }),
+        isNumber: o.type === 'number',
+        unit: o.unit || '', unitId: 'unit-' + o.id,
+        onUnit: (e) => this.updateOpt(o.id, { unit: e.target.value }),
+        removeAria: 'Remove button ' + (o.label || (i + 1)),
+        remove: () => this.setState({ draftOptions: this.state.draftOptions.filter((x) => x.id !== o.id) })
+      })),
+      canAddOption: s.draftOptions.length < 10,
+      showAdvanced: !!s.showAdvanced, advChevron: s.showAdvanced ? 180 : 0,
+      toggleAdvanced: () => this.setState({ showAdvanced: !s.showAdvanced }),
+      isExport: screen === 'export' && !!exTr,
+      exportTitle: exTr ? 'Export ' + exTr.name : 'Export',
+      closeExport: () => this.setState({ screen: s.returnTo || 'overview', exportNote: '' }),
+      exportFormats: [['csv', 'CSV'], ['xlsx', 'Excel']].map((x) => seg(s.exportFmt === x[0], x[1], () => this.setState({ exportFmt: x[0], exportNote: '' }))),
+      exportRanges: [[7, '7 days'], [30, '30 days'], [90, '90 days'], ['all', 'All']].map((x) => seg(s.exportRange === x[0], x[1], () => this.setState({ exportRange: x[0], exportNote: '' }))),
+      exportLayouts: [['obs', 'Per entry'], ['long', 'Per variable'], ['wide', 'Per day']].map((x) => seg(s.exportLayout === x[0], x[1], () => this.setState({ exportLayout: x[0], exportNote: '' }))),
+      exportSeps: [[',', 'Comma ,'], [';', 'Semicolon ;']].map((x) => seg(s.exportSep === x[0], x[1], () => this.setState({ exportSep: x[0], exportNote: '' }))),
+      layoutHint: s.exportLayout === 'obs' ? 'One row per entry, one column per variable. Ticked variables are 1, others 0; amounts and answers are filled in.' : s.exportLayout === 'long' ? 'One row per variable per entry, with type and numeric code. entry_id links variables logged together. Tidy format for R.' : 'One row per day with a column per variable: counts, summed amounts, or notes.',
+      isCsv: s.exportFmt === 'csv',
+      exportRowCount: exData ? exData.rows.length : 0,
+      previewCols: exData ? exData.header.length : 1,
+      previewCells: exData ? exData.header.map((h) => ({ text: h, bg: 'var(--fill)', weight: 600 })).concat(
+        exData.rows.slice(-5).reverse().reduce((acc, r) => acc.concat(r.map((c) => ({ text: String(c), bg: 'var(--card)', weight: 400 }))), [])) : [],
+      hasExportNote: !!s.exportNote, exportNote: s.exportNote,
+      downloadLabel: s.exportFmt === 'csv' ? 'Download .csv' : 'Download .xlsx',
+      download: () => {
+        if (!exTr || !exData) return;
+        if (s.exportFmt === 'xlsx') {
+          this.setState({ exportNote: 'Excel files come with the working app. Pick CSV here for now; Excel opens CSV files too.' });
+          return;
+        }
+        const name = exTr.name.toLowerCase().replace(/[^a-z0-9åäö]+/g, '-').replace(/^-|-$/g, '') + '_' + ({ obs: 'entries', long: 'variables', wide: 'daily' })[s.exportLayout] + '_' + this.ymd(today) + '.csv';
+        try {
+          const blob = new Blob(['\uFEFF' + this.toCsv(exData, s.exportSep)], { type: 'text/csv;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+          this.setState({ exportNote: 'Saved ' + name });
+        } catch (err) {
+          this.setState({ exportNote: 'Downloads are blocked in this preview. The working app will save the file.' });
+        }
+      },
+      addOption: () => this.setState({ draftOptions: s.draftOptions.concat([{ id: 'n' + s.nextOpt, label: '', type: 'count', unit: '' }]), nextOpt: s.nextOpt + 1 }),
+      deleteLabel: s.editKind === 'tracker' ? 'Delete tracker' : 'Delete habit',
+      isTodayView: view === 'today' || onTrackersTab, isOverview: view === 'overview',
+      showTodayChrome: !inDetail, isTrackerDetail: inDetail,
+      showRoutines: view === 'today', showTrackers: onTrackersTab && s.trackers.length > 0,
+      noTrackersYet: view === 'trackers' && s.trackers.length === 0,
+      tabKicker: (view === 'today' ? 'Routines · ' : 'Trackers · ') + LONG[this.wd(sel)] + ', ' + sel.getDate() + ' ' + MONTHS[sel.getMonth()],
+      addAria: view === 'trackers' ? 'Add tracker' : 'Add habit',
+      detailTitle: inDetail ? (s.trackers.find((x) => x.id === s.openTracker) || {}).name : '',
+      closeTracker: () => this.setState({ screen: 'trackers', openTracker: null }), isAdd: screen === 'add',
+      dateLabel: LONG[this.wd(sel)] + ', ' + sel.getDate() + ' ' + MONTHS[sel.getMonth()],
+      dayTitle: selIsToday ? 'Today' : LONG[this.wd(sel)],
+      week: week,
+      scheduled: scheduled, noneScheduled: scheduled.length === 0,
+      active: scheduled.filter((x) => !x.done),
+      finished: scheduled.filter((x) => x.done),
+      finishedCount: doneCount, hasFinished: doneCount > 0,
+      allFinished: scheduled.length > 0 && doneCount === scheduled.length,
+      showFinished: !!s.showFinished,
+      finishedToggleLabel: s.showFinished ? 'Hide' : 'Show',
+      chevronRotate: s.showFinished ? 180 : 0,
+      toggleFinished: () => this.setState({ showFinished: !s.showFinished }),
+      progressLabel: doneCount + ' of ' + scheduled.length + ' done',
+      progressPct: scheduled.length ? Math.round((doneCount / scheduled.length) * 100) : 0,
+      others: others, hasOthers: others.length > 0,
+      ranges: ranges, stats: stats,
+      rangeLabel: 'last ' + r + ' days',
+      overallDone: oDone, overallPlanned: oPlanned,
+      overallPct: oPlanned ? Math.round((oDone / oPlanned) * 100) : 0,
+      dotSize: geo.size, dotGap: geo.gap, dotRadius: geo.rad, gridW: geo.cols * geo.size + (geo.cols - 1) * geo.gap,
+      todayTabColor: view === 'today' ? A : 'var(--muted)',
+      trackersTabColor: onTrackersTab ? A : 'var(--muted)', trackersCurrent: onTrackersTab ? 'page' : 'false',
+      goTrackers: () => this.setState({ screen: 'trackers', editId: null, openTracker: null }), overviewTabColor: view === 'overview' ? A : 'var(--muted)',
+      todayCurrent: view === 'today' ? 'page' : 'false', overviewCurrent: view === 'overview' ? 'page' : 'false',
+      goToday: () => this.setState({ screen: 'today', editId: null }),
+      goOverview: () => this.setState({ screen: 'overview', editId: null }),
+      openAdd: () => this.setState({ screen: 'add', returnTo: view === 'trackers' ? 'trackers' : 'today', editId: null, editKind: null,
+        draftKind: view === 'trackers' ? 'tracker' : 'routine',
+        draftOptions: view === 'trackers' ? [{ id: 'n' + s.nextOpt, label: '', type: 'count', unit: '' }, { id: 'n' + (s.nextOpt + 1), label: '', type: 'count', unit: '' }] : [],
+        nextOpt: s.nextOpt + 2, showAdvanced: false, draftCombine: false, draftName: '', draftDays: [0, 1, 2, 3, 4, 5, 6], draftTimeOn: false, draftTimes: ['08:00'], draftTarget: 1 }),
+      cancelAdd: () => this.setState({ screen: s.returnTo, editId: null }),
+      draftName: s.draftName,
+      onName: (e) => this.setState({ draftName: e.target.value }),
+      draftDays: draftDays, presets: presets,
+      draftTimeOn: s.draftTimeOn,
+      timeTitle: s.draftTarget > 1 ? 'Set times' : 'Set a time',
+      timeFields: s.draftTimes.map((v, i) => ({
+        id: 'habit-time-' + i,
+        label: s.draftTarget > 1 ? (i + 1) + (['st', 'nd', 'rd'][i] || 'th') : 'Time',
+        value: v,
+        onChange: (e) => {
+          const next = this.state.draftTimes.slice();
+          next[i] = e.target.value;
+          this.setState({ draftTimes: next });
+        }
+      })),
+      toggleTime: () => this.setState({ draftTimeOn: !s.draftTimeOn }),
+      switchBg: s.draftTimeOn ? A : 'var(--soff)', switchJustify: s.draftTimeOn ? 'flex-end' : 'flex-start',
+      draftTarget: s.draftTarget,
+      targetHint: s.draftTarget > 1 ? 'Counts as done after ' + s.draftTarget : 'Once is enough',
+      targetMin: s.draftTarget <= 1, downColor: s.draftTarget <= 1 ? 'var(--line3)' : 'var(--ink)',
+      targetDown: () => {
+        const n = Math.max(1, s.draftTarget - 1);
+        this.setState({ draftTarget: n, draftTimes: this.resizeTimes(s.draftTimes, n) });
+      },
+      targetUp: () => {
+        const n = Math.min(12, s.draftTarget + 1);
+        this.setState({ draftTarget: n, draftTimes: this.resizeTimes(s.draftTimes, n) });
+      },
+      saveDisabled: !valid, saveBg: valid ? A : 'var(--line)', saveFg: valid ? '#FFFFFF' : 'var(--muted2)',
+      isEditing: !!s.editId,
+      sheetTitle: s.editId ? (isTr ? 'Edit tracker' : 'Edit habit') : (isTr ? 'New tracker' : 'New habit'),
+      saveLabel: s.editId ? 'Save changes' : (isTr ? 'Add tracker' : 'Add habit'),
+      save: () => {
+        if (!valid) return;
+        if (isTr) {
+          const tr = {
+            id: s.editId || 't' + s.nextId, name: s.draftName.trim(), combine: !!s.draftCombine,
+            options: s.draftOptions.filter((o) => o.label.trim()).map((o) => ({ id: o.id, label: o.label.trim(), type: o.type || 'count', unit: o.type === 'number' ? (o.unit || '').trim() : '', levels: o.type === 'ordinal' ? (o.levels || '').split(',').map((x) => x.trim()).filter(Boolean).join(', ') : '' }))
+          };
+          if (s.editId) {
+            this.setState({ trackers: s.trackers.map((x) => (x.id === s.editId ? tr : x)), screen: s.returnTo, editId: null, editKind: null, draftName: '' });
+          } else {
+            const logs = Object.assign({}, s.logs);
+            logs[tr.id] = [];
+            this.setState({ trackers: s.trackers.concat([tr]), logs: logs, nextId: s.nextId + 1, screen: 'trackers', returnTo: 'trackers', sel: today, draftName: '' });
+          }
+          return;
+        }
+        const h = {
+          id: s.editId || 'h' + s.nextId, name: s.draftName.trim(),
+          days: s.draftDays.slice().sort((a, b) => a - b),
+          times: s.draftTimeOn ? s.draftTimes.map((x) => x || '') : null,
+          target: s.draftTarget
+        };
+        if (s.editId) {
+          const old = s.habits.find((x) => x.id === s.editId);
+          let pauses = old && old.pauses ? old.pauses.map((p) => Object.assign({}, p)) : [];
+          const wasPaused = pauses.some((p) => p.to === null || p.to === undefined);
+          if (s.draftPaused && !wasPaused) pauses.push({ from: today.getTime(), to: null });
+          if (!s.draftPaused && wasPaused) pauses = pauses.map((p) => (p.to === null || p.to === undefined ? { from: p.from, to: this.addDays(today, -1).getTime() } : p)).filter((p) => p.to >= p.from);
+          h.pauses = pauses;
+        }
+        if (s.editId) {
+          this.setState({ habits: s.habits.map((x) => (x.id === s.editId ? h : x)), screen: s.returnTo, editId: null, draftName: '' });
+        } else {
+          this.setState({ habits: s.habits.concat([h]), nextId: s.nextId + 1, screen: 'today', returnTo: 'today', sel: today, draftName: '' });
+        }
+      },
+      remove: () => {
+        if (s.editKind === 'tracker') {
+          const logs = Object.assign({}, s.logs);
+          delete logs[s.editId];
+          this.setState({ trackers: s.trackers.filter((x) => x.id !== s.editId), logs: logs, screen: s.returnTo, editId: null, editKind: null, draftName: '' });
+          return;
+        }
+        this.setState({ habits: s.habits.filter((x) => x.id !== s.editId), screen: s.returnTo, editId: null, draftName: '' });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

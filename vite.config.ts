@@ -1,0 +1,51 @@
+/// <reference types="vitest/config" />
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+
+// GitHub Pages serves the app at https://<user>.github.io/<repo>/, so `base`
+// must be '/<repo>/'. Source: Vite docs, "Deploying a Static Site → GitHub Pages"
+// https://github.com/vitejs/vite/blob/main/docs/guide/static-deploy.md
+const BASE = '/habit_tracker/';
+
+export default defineConfig({
+  base: BASE,
+  plugins: [
+    react(),
+    // PWA manifest + Workbox service worker.
+    // Source: https://github.com/vite-pwa/docs/blob/main/guide/pwa-minimal-requirements.md
+    // and https://github.com/vite-pwa/docs/blob/main/guide/register-service-worker.md
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'robots.txt'],
+      manifest: {
+        name: 'Vanor – rutiner och loggar',
+        short_name: 'Vanor',
+        description: 'Rutiner att bocka av och loggar för det som händer under dagen.',
+        lang: 'sv-SE',
+        dir: 'ltr',
+        scope: BASE,
+        start_url: BASE,
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#F6F7F9',
+        theme_color: '#F6F7F9',
+        icons: [
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // Precache everything needed to start offline, fonts included.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        navigateFallback: `${BASE}index.html`,
+      },
+    }),
+  ],
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test-setup.ts'],
+  },
+});

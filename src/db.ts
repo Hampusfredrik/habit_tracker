@@ -1,0 +1,108 @@
+import Dexie, { type EntityTable } from 'dexie';
+
+// Local-first storage. The shapes match BUILD_BRIEF.md §5 so the same rows can
+// later sync to Supabase. All ids are client-generated UUIDs.
+
+export interface SyncFields {
+  household_id: string | null;
+  updated_at: string; // ISO time, client clock (last-write-wins)
+  deleted_at: string | null; // soft delete
+  dirty?: 0 | 1; // 1 = not yet pushed (used from Phase 5)
+}
+
+export interface Pause {
+  from: string; // YYYY-MM-DD
+  to: string | null;
+}
+
+export interface Routine extends SyncFields {
+  id: string;
+  name: string;
+  days: number[]; // 0 = Monday … 6 = Sunday
+  target: number; // times per day
+  times: string[] | null; // "HH:MM"
+  pauses: Pause[];
+  sort: number;
+}
+
+export interface RoutineCheck extends SyncFields {
+  id: string;
+  routine_id: string;
+  day: string; // YYYY-MM-DD
+  slot: number;
+  done: boolean;
+}
+
+export interface Tracker extends SyncFields {
+  id: string;
+  name: string;
+  combine: boolean;
+  sort: number;
+}
+
+export type VariableType = 'count' | 'number' | 'duration' | 'binary' | 'ordinal' | 'text';
+
+export interface Variable extends SyncFields {
+  id: string;
+  tracker_id: string;
+  label: string;
+  type: VariableType;
+  unit: string | null;
+  levels: string[] | null;
+  sort: number;
+  archived: boolean;
+}
+
+export interface Entry extends SyncFields {
+  id: string;
+  tracker_id: string;
+  at: string; // ISO timestamp
+  note: string | null;
+  created_by: string | null;
+  vals: Record<string, true | number | string>;
+}
+
+export interface Meta {
+  key: string;
+  value: unknown;
+}
+
+export class HabitDB extends Dexie {
+  routines!: EntityTable<Routine, 'id'>;
+  routineChecks!: EntityTable<RoutineCheck, 'id'>;
+  trackers!: EntityTable<Tracker, 'id'>;
+  variables!: EntityTable<Variable, 'id'>;
+  entries!: EntityTable<Entry, 'id'>;
+  meta!: EntityTable<Meta, 'key'>;
+
+  constructor(name = 'habit-tracker') {
+    super(name);
+    // Only indexed fields are listed. Schema changes need a new version().
+    this.version(1).stores({
+      routines: 'id, sort, dirty',
+      routineChecks: 'id, routine_id, day, &[routine_id+day+slot], dirty',
+      trackers: 'id, sort, dirty',
+      variables: 'id, tracker_id, dirty',
+      entries: 'id, tracker_id, at, [tracker_id+at], dirty',
+      meta: 'key',
+    });
+  }
+}
+
+export const db = new HabitDB();
+
+/**
+ * Ask the browser not to evict our data under storage pressure.
+ * https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist
+ * Returns whether storage is persisted (false if unsupported or refused).
+ */
+export async function requestPersistence(nav: Pick<Navigator, 'storage'> | undefined = globalThis.navigator): Promise<boolean> {
+  const sm = nav?.storage;
+  if (!sm?.persist) return false;
+  try {
+    if (sm.persisted && (await sm.persisted())) return true;
+    return await sm.persist();
+  } catch {
+    return false;
+  }
+}
