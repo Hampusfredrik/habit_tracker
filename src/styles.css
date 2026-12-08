@@ -87,8 +87,10 @@ button{cursor:pointer}
 
 .row-card{padding:0;display:flex;flex-direction:column}
 .row-main{display:flex;align-items:center;gap:4px;padding-right:8px}
-.row-btn{flex:1;min-width:0;min-height:72px;border:none;background:none;padding:14px 8px 14px 16px;display:flex;align-items:center;gap:14px;text-align:left;color:var(--ink)}
-.row-btn.finished{min-height:56px;padding:10px 8px 10px 16px;color:var(--muted)}
+.check-btn{flex:none;align-self:stretch;min-height:72px;border:none;background:none;padding:0 14px 0 16px;display:flex;align-items:center;border-radius:20px 0 0 20px}
+.check-btn.finished{min-height:56px;padding-right:18px}
+.row-open{flex:1;min-width:0;align-self:stretch;min-height:72px;border:none;background:none;padding:14px 8px 14px 0;display:flex;align-items:center;gap:14px;text-align:left;color:var(--ink)}
+.row-open.finished{min-height:56px;padding:10px 8px 10px 0;color:var(--muted)}
 .box{flex:none;width:30px;height:30px;border-radius:9px;border:2px solid var(--line3);background:var(--card);display:flex;align-items:center;justify-content:center}
 .box.small{width:26px;height:26px;border-radius:8px;border:none}
 .box.partial{border-color:var(--accent)}
@@ -117,7 +119,7 @@ button{cursor:pointer}
 .disclosure-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em}
 .count-badge{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--line);color:var(--ink);font-size:12px;letter-spacing:0;display:flex;align-items:center;justify-content:center}
 .disclosure-action{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:600;color:var(--accent)}
-.other-row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:6px 8px 6px 16px;border-radius:14px;border:1px dashed var(--line2);font-size:15px}
+.other-row{width:100%;background:none;color:inherit;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:6px 8px 6px 16px;border-radius:14px;border:1px dashed var(--line2);font-size:15px}
 .other-name{flex:1;min-width:0;color:var(--ink2);overflow-wrap:anywhere}
 .other-sched{flex:none;font-size:13px;color:var(--muted)}
 

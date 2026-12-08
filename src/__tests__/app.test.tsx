@@ -3,6 +3,9 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from '../App';
 import { sv } from '../i18n/sv';
+import { db } from '../db';
+import { saveRoutine } from '../data/routines';
+import { startOfDay } from '../lib/dates';
 
 // React needs this flag to run act() outside a test framework integration.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -69,5 +72,34 @@ describe('App shell', () => {
     expect(document.documentElement.classList.contains('ht-dark')).toBe(true);
     expect(dark.getAttribute('aria-pressed')).toBe('true');
     await act(async () => root.unmount());
+  });
+
+  it('opens the edit sheet when the row is tapped, and only checks off via the checkbox', async () => {
+    location.hash = '#/rutiner';
+    await saveRoutine({ name: 'Testvana', days: [0, 1, 2, 3, 4, 5, 6], target: 1, times: null, paused: false }, startOfDay(new Date()));
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => root.render(<App />));
+    await waitForText(el, 'Testvana');
+    const checks = async () => (await db.routineChecks.toArray()).filter((c) => c.done && !c.deleted_at).length;
+
+    const row = el.querySelector<HTMLButtonElement>(`button[aria-label="${sv.routines.ariaEdit('Testvana')}"]`)!;
+    await act(async () => row.click());
+    await waitForText(document.body, sv.sheet.editRoutine);
+    expect(await checks()).toBe(0);
+    await act(async () => root.unmount());
+
+    const el2 = document.createElement('div');
+    document.body.appendChild(el2);
+    const root2 = createRoot(el2);
+    await act(async () => root2.render(<App />));
+    await waitForText(el2, 'Testvana');
+    const box = el2.querySelector<HTMLButtonElement>(`button[aria-label="${sv.routines.ariaNotDone('Testvana')}"]`)!;
+    await act(async () => box.click());
+    const until = Date.now() + 3000;
+    while ((await checks()) === 0 && Date.now() < until) await flush();
+    expect(await checks()).toBe(1);
+    await act(async () => root2.unmount());
   });
 });

@@ -79,13 +79,15 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
                 return (
                   <div key={r.id} className="card row-card">
                     <div className="row-main">
-                      <button type="button" className="row-btn finished" aria-label={multi ? sv.routines.ariaUndoLast(r.name) : sv.routines.ariaDone(r.name)}
+                      <button type="button" className="check-btn finished" aria-label={multi ? sv.routines.ariaUndoLast(r.name) : sv.routines.ariaDone(r.name)}
                         onClick={() => { const i = slots.lastIndexOf(true); if (i >= 0) toggle(r, i, false); }}>
                         <span className="box small on"><CheckIcon size={16} color="var(--on-accent)" /></span>
+                      </button>
+                      <button type="button" className="row-open finished" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
                         <span className="row-name struck">{r.name}</span>
                         {n > 0 && <span className="streak on">{sv.routines.streak(n)}</span>}
                       </button>
-                      <EditButton r={r} onEdit={onEdit} />
+                      <EditButton r={r} onEdit={onEdit} hint />
                     </div>
                     {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={toggle} indent={56} />}
                   </div>
@@ -100,11 +102,11 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
         <div className="section">
           <h2 className="h2">{sv.routines.notPlanned}</h2>
           {others.map((r) => (
-            <div key={r.id} className="other-row">
+            <button type="button" key={r.id} className="other-row" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
               <span className="other-name">{r.name}</span>
               <span className="other-sched">{isPausedOn(r, day) ? sv.routines.paused : scheduleLabel(r.days)}</span>
-              <EditButton r={r} onEdit={onEdit} />
-            </div>
+              <span className="edit-btn" aria-hidden="true"><PencilIcon /></span>
+            </button>
           ))}
         </div>
       )}
@@ -112,9 +114,11 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
   );
 }
 
-function EditButton({ r, onEdit }: { r: Routine; onEdit: (r: Routine) => void }) {
+/** With `hint`, the row itself is already the edit button for screen readers and keyboards, so this is a mouse/touch target only. */
+function EditButton({ r, onEdit, hint }: { r: Routine; onEdit: (r: Routine) => void; hint?: boolean }) {
   return (
-    <button type="button" className="edit-btn" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
+    <button type="button" className="edit-btn" onClick={() => onEdit(r)}
+      {...(hint ? { tabIndex: -1, 'aria-hidden': true } : { 'aria-label': sv.routines.ariaEdit(r.name) })}>
       <PencilIcon />
     </button>
   );
@@ -163,11 +167,13 @@ function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit }: Row
   return (
     <div className="card row-card">
       <div className="row-main">
-        <button type="button" className="row-btn" onClick={tap}
+        <button type="button" className="check-btn" onClick={tap}
           aria-label={multi ? sv.routines.ariaMulti(r.name, c, r.target, done) : done ? sv.routines.ariaDone(r.name) : sv.routines.ariaNotDone(r.name)}>
           <span className={'box' + (done ? ' on' : c > 0 ? ' partial' : '')}>
             {done ? <CheckIcon size={18} color="var(--on-accent)" /> : multi && c > 0 ? <span className="box-num">{c}</span> : null}
           </span>
+        </button>
+        <button type="button" className="row-open" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
           <span className="row-text">
             <span className="row-name">{r.name}</span>
             <span className="row-sub">
@@ -197,7 +203,7 @@ function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit }: Row
             <MinusIcon />
           </button>
         )}
-        <EditButton r={r} onEdit={onEdit} />
+        <EditButton r={r} onEdit={onEdit} hint />
       </div>
       {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={onToggle} indent={60} />}
     </div>
