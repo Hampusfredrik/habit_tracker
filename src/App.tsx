@@ -174,7 +174,7 @@ export default function App() {
             )}
           </>
         )}
-        {tab === 'loggar' && (
+        {tab === 'trackers' && (
           <>
             {openTrackerObj ? (
               <>
@@ -242,9 +242,8 @@ export default function App() {
           variables={sheet.item ? (variables ?? []).filter((v) => v.tracker_id === sheet.item!.id) : []}
           dark={dark}
           initialName={sheet.name}
-          onSwitchKind={switchKind}
           onClose={() => setSheet(null)}
-          onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('loggar'); } }}
+          onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('trackers'); } }}
         />
       )}
       {toast && (

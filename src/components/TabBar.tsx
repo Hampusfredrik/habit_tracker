@@ -5,7 +5,7 @@ import { OverviewIcon, RoutinesIcon, SettingsIcon, TrackersIcon } from './Icons'
 
 const ITEMS: { tab: Tab; label: string; icon: ReactNode }[] = [
   { tab: 'rutiner', label: sv.tabs.routines, icon: <RoutinesIcon /> },
-  { tab: 'loggar', label: sv.tabs.trackers, icon: <TrackersIcon /> },
+  { tab: 'trackers', label: sv.tabs.trackers, icon: <TrackersIcon /> },
   { tab: 'oversikt', label: sv.tabs.overview, icon: <OverviewIcon /> },
   { tab: 'installningar', label: sv.tabs.settings, icon: <SettingsIcon /> },
 ];

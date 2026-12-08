@@ -44,7 +44,7 @@ describe('App shell', () => {
     await act(async () => tabs[1].click());
     await flush();
     await waitForText(el, sv.empty.trackersTitle);
-    expect(location.hash).toBe('#/loggar');
+    expect(location.hash).toBe('#/trackers');
 
     await act(async () => tabs[2].click());
     await flush();

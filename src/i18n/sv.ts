@@ -4,7 +4,7 @@ export const sv = {
 
   tabs: {
     routines: 'Rutiner',
-    trackers: 'Loggar',
+    trackers: 'Trackers',
     overview: 'Översikt',
     settings: 'Inställningar',
   },
@@ -28,7 +28,7 @@ export const sv = {
       'Trackers loggar saker när de händer, som blöjbyten eller amningar. Tryck på + för att lägga till en.',
     overviewTitle: 'Inget att visa än',
     overviewBody:
-      'Här ser du historik och statistik för dina rutiner och trackers. Lägg till en rutin eller tracker med + under Rutiner eller Loggar.',
+      'Här ser du historik och statistik för dina rutiner och trackers. Lägg till en rutin eller tracker med + under Rutiner eller Trackers.',
   },
 
   comingSoon: 'Att lägga till kommer i nästa version.',
@@ -62,7 +62,7 @@ export const sv = {
   },
 
   trackers: {
-    back: 'Loggar',
+    back: 'Trackers',
     today: 'idag',
     thisDay: 'den här dagen',
     last: (time: string, label: string, ago: string) => `Senast: ${time} · ${label} · ${ago}`,

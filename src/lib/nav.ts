@@ -1,12 +1,13 @@
 // Tabs are plain app state, mirrored to location.hash so a reload on
 // GitHub Pages never hits a 404 (no router, no path-based URLs).
 
-export const TABS = ['rutiner', 'loggar', 'oversikt', 'installningar'] as const;
+export const TABS = ['rutiner', 'trackers', 'oversikt', 'installningar'] as const;
 export type Tab = (typeof TABS)[number];
 export const DEFAULT_TAB: Tab = 'rutiner';
 
 export function tabFromHash(hash: string): Tab {
-  const key = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+  let key = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+  if (key === 'loggar') key = 'trackers'; // old name of the tab
   return (TABS as readonly string[]).includes(key) ? (key as Tab) : DEFAULT_TAB;
 }
 

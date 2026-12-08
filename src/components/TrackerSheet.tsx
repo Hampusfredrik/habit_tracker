@@ -4,7 +4,6 @@ import { sv } from '../i18n/sv';
 import { MAX_VARIABLES, VARIABLE_TYPES, variableColors } from '../lib/trackers';
 import { deleteTracker, saveTracker, type VariableDraft } from '../data/trackers';
 import { ChevronDownIcon, CloseIcon, SmallPlusIcon, SlidersIcon } from './Icons';
-import { KindPicker, type Kind } from './KindPicker';
 import { Switch } from './RoutineSheet';
 
 interface Props {
@@ -12,7 +11,6 @@ interface Props {
   variables: Variable[]; // the tracker's variables (when editing)
   dark: boolean;
   initialName?: string;
-  onSwitchKind?: (k: Kind, name: string) => void;
   onClose: () => void;
   onSaved?: (id: string, isNew: boolean) => void;
 }
@@ -21,7 +19,7 @@ type Row = VariableDraft & { key: string };
 let keySeq = 0;
 const blank = (): Row => ({ key: `n${keySeq++}`, label: '', type: 'count', unit: '', levels: '' });
 
-export function TrackerSheet({ tracker, variables, dark, initialName = '', onSwitchKind, onClose, onSaved }: Props) {
+export function TrackerSheet({ tracker, variables, dark, initialName = '', onClose, onSaved }: Props) {
   const ids = useId();
   const editing = !!tracker;
   const active = variables.filter((v) => !v.archived).sort((a, b) => a.sort - b.sort);
@@ -68,8 +66,6 @@ export function TrackerSheet({ tracker, variables, dark, initialName = '', onSwi
           <h2 id={`${ids}-title`} className="sheet-title">{editing ? sv.trackerSheet.editTracker : sv.trackerSheet.newTracker}</h2>
           <button type="button" className="link-btn" onClick={onClose}>{sv.sheet.cancel}</button>
         </div>
-
-        {!editing && onSwitchKind && <KindPicker kind="tracker" onChange={(k) => k === 'routine' && onSwitchKind(k, name)} />}
 
         <div className="field">
           <label htmlFor={`${ids}-name`} className="label">{sv.sheet.name}</label>

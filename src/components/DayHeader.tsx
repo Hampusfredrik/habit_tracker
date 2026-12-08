@@ -4,7 +4,7 @@ import { capitalize, formatLongDate, formatWeekday, isSameDay } from '../lib/dat
 import { WeekStrip } from './WeekStrip';
 
 interface Props {
-  section: string; // "Rutiner" | "Loggar"
+  section: string; // "Rutiner" | "Trackers"
   today: Date;
   selected: Date;
   onSelect: (d: Date) => void;

@@ -5,11 +5,12 @@ import { accentFor, loadThemePref, resolveDark, saveThemePref } from '../lib/the
 describe('nav', () => {
   it('maps hashes to tabs and falls back to Rutiner', () => {
     expect(tabFromHash('')).toBe('rutiner');
-    expect(tabFromHash('#/loggar')).toBe('loggar');
+    expect(tabFromHash('#/trackers')).toBe('trackers');
+    expect(tabFromHash('#/loggar')).toBe('trackers'); // old name still works
     expect(tabFromHash('#oversikt')).toBe('oversikt');
     expect(tabFromHash('#/installningar?x=1')).toBe('installningar');
     expect(tabFromHash('#/nope')).toBe('rutiner');
-    expect(hashForTab('loggar')).toBe('#/loggar');
+    expect(hashForTab('trackers')).toBe('#/trackers');
   });
 });
 
