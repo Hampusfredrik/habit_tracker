@@ -5,15 +5,25 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import fs from 'node:fs';
 
 const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+// The icon: a tilted, slightly shy checkbox with a check mark that overshoots
+// the box. Also written to public/favicon.svg.
+export const ART = `<g transform="rotate(-9 50 54)">
+<rect x="18" y="26" width="58" height="58" rx="16" fill="#fff" stroke="#1B1F3B" stroke-width="5"/>
+<circle cx="34" cy="47" r="5" fill="#1B1F3B"/><circle cx="51" cy="45" r="5" fill="#1B1F3B"/>
+<circle cx="35.6" cy="45.5" r="1.6" fill="#fff"/><circle cx="52.6" cy="43.5" r="1.6" fill="#fff"/>
+<ellipse cx="28" cy="58" rx="4.5" ry="2.6" fill="#FF8FA3" opacity=".8"/>
+<path d="M33 62 l11 10 l40 -50" fill="none" stroke="#1B1F3B" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M33 62 l11 10 l40 -50" fill="none" stroke="#2563EB" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>`;
+export const BG = '#FFC83D';
+
 // Full-bleed square: iOS and Android apply their own rounded mask.
 const svg = (size, inset) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">
-<rect width="100" height="100" fill="#2563EB"/>
-<g transform="translate(50 50) scale(${inset}) translate(-50 -50)">
-<rect x="22" y="22" width="56" height="56" rx="14" fill="none" stroke="#fff" stroke-width="6"/>
-<path d="M36 51l10 10 19-21" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-</g></svg>`;
+<rect width="100" height="100" fill="${BG}"/>
+<g transform="translate(50 50) scale(${inset}) translate(-50 -50)">${ART}</g></svg>`;
 
 const icons = [
   ['apple-touch-icon.png', 180, 1],
@@ -32,3 +42,7 @@ for (const [name, size, inset] of icons) {
   console.log('wrote', name);
 }
 await browser.close();
+
+// The browser-tab icon, with its own rounded corners.
+fs.writeFileSync(path.join(out, 'favicon.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="${BG}"/>${ART.replace(/\n/g, '')}</svg>\n`);
+console.log('wrote favicon.svg');
