@@ -8,17 +8,17 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-// The icon: a tilted, slightly shy checkbox with a check mark that overshoots
-// the box. Also written to public/favicon.svg.
-export const ART = `<g transform="rotate(-9 50 54)">
-<rect x="18" y="26" width="58" height="58" rx="16" fill="#fff" stroke="#1B1F3B" stroke-width="5"/>
-<circle cx="34" cy="47" r="5" fill="#1B1F3B"/><circle cx="51" cy="45" r="5" fill="#1B1F3B"/>
-<circle cx="35.6" cy="45.5" r="1.6" fill="#fff"/><circle cx="52.6" cy="43.5" r="1.6" fill="#fff"/>
-<ellipse cx="28" cy="58" rx="4.5" ry="2.6" fill="#FF8FA3" opacity=".8"/>
-<path d="M33 62 l11 10 l40 -50" fill="none" stroke="#1B1F3B" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M33 62 l11 10 l40 -50" fill="none" stroke="#2563EB" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
-</g>`;
-export const BG = '#FFC83D';
+// The icon: a 3×3 grid of rounded tiles, some lit, like days in the Overview.
+// Recreated as vector art from the owner's 1024 px design (tiles 174.5 px with
+// a 35.5 px gap from x/y 215, corner radius ≈ 40 px), scaled to a 100 viewBox.
+// Also written to public/favicon.svg.
+const ON = '#5BE49B';
+const OFF = '#30584B';
+const LIT = [[0, 0, 1], [1, 0, 1], [0, 1, 0]];
+export const ART = LIT.flatMap((row, r) =>
+  row.map((on, c) => `<rect x="${21 + c * 20.5}" y="${21 + r * 20.5}" width="17" height="17" rx="3.9" fill="${on ? ON : OFF}"/>`),
+).join('');
+export const BG = '#0F3D2E';
 
 // Full-bleed square: iOS and Android apply their own rounded mask.
 const svg = (size, inset) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">
