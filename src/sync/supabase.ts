@@ -4,6 +4,7 @@
 
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { SyncConfig } from './config';
+import type { Contact } from './contacts';
 import type { Access, Cursor, Person, Remote, RemoteTable, Row, Share, ShareKind } from './remote';
 
 let clientPromise: Promise<SupabaseClient> | null = null;
@@ -70,6 +71,18 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
       const { data, error } = await sb.from('habit_shares').select('email').eq('created_by', me);
       fail(error);
       return [...new Set(((data ?? []) as { email: string }[]).map((r) => r.email))];
+    },
+    async contacts() {
+      const { data, error } = await sb.from('habit_contacts').select('email,name,deleted,updated_at');
+      fail(error);
+      return (data ?? []) as Contact[];
+    },
+    async putContacts(me: string, rows: Contact[]) {
+      const { error } = await sb.from('habit_contacts').upsert(
+        rows.map((c) => ({ user_id: me, email: c.email, name: c.name.slice(0, 80), deleted: !!c.deleted, updated_at: c.updated_at })),
+        { onConflict: 'user_id,email' },
+      );
+      fail(error);
     },
     async unshare(id: string) {
       const { error } = await sb.from('habit_shares').delete().eq('id', id);

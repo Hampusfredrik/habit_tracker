@@ -3,7 +3,7 @@ import type { CheckMode } from '../db';
 import { sv } from '../i18n/sv';
 import { SmallPlusIcon } from './Icons';
 import { addContacts, contactLabel, nameFor, useContacts } from '../sync/contacts';
-import { importContacts, listShares, shareItem, shareNewItem, unshare, useSyncStatus } from '../sync/controller';
+import { syncContacts, listShares, shareItem, shareNewItem, unshare, useSyncStatus } from '../sync/controller';
 import type { Share, ShareKind } from '../sync/remote';
 
 interface Props {
@@ -39,7 +39,7 @@ export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMo
     if (signedIn) void load();
   }, [signedIn, load]);
   useEffect(() => {
-    if (signedIn) void importContacts();
+    if (signedIn) void syncContacts();
   }, [signedIn]);
 
   if (!st.configured) return null;

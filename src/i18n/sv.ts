@@ -364,7 +364,7 @@ export const sv = {
   },
   contacts: {
     title: 'Personer du delar med',
-    body: 'Visas som snabbval under Dela. Namnen sparas bara på den här telefonen. Att ta bort någon här påverkar inte det som redan är delat.',
+    body: 'Visas som snabbval under Dela och synkas till dina andra telefoner. Att ta bort någon här påverkar inte det som redan är delat.',
     namePlaceholder: 'Namn',
     nameAria: (email: string) => `Namn för ${email}`,
     remove: 'Ta bort',

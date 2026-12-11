@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { db } from '../db';
 import { newId } from '../data/routines';
 import { syncConfig } from './config';
-import { addContacts } from './contacts';
+import { addContacts, loadAllContacts, mergeRemote, missingEmails, onContactsChange, storeContacts } from './contacts';
 import { dirtyCount, ensureHousehold, forgetSync, isNews, loadState, syncOnce, TABLES, type SyncState } from './engine';
 import type { Person, Remote, Share, SharedIn, ShareKind } from './remote';
 import { getClient, signIn as sbSignIn, supabaseRemote, type SignInError, type SupabaseClient } from './supabase';
@@ -76,6 +76,7 @@ async function runOnce(): Promise<void> {
     await syncOnce(db, remote, state);
     state = await loadState(db);
     await processPendingShares();
+    void syncContacts();
     set({ syncing: false, error: null, errorText: null, lastSyncedAt: state?.lastSyncedAt ?? null, householdId: state?.householdId ?? null });
   } catch (err) {
     set({ syncing: false, error: isOffline(err) ? 'offline' : 'other', errorText: err instanceof Error ? err.message : String(err) });
@@ -112,6 +113,7 @@ export async function startSync(): Promise<void> {
   const saved = await loadState(db);
   set({ lastSyncedAt: saved?.lastSyncedAt ?? null, householdId: saved?.householdId ?? null });
 
+  onContactsChange(() => void syncContacts());
   const onSession = (uid: string | null, email: string | null) => {
     const changed = uid !== userId;
     userId = uid;
@@ -285,15 +287,49 @@ export async function shareItem(kind: ShareKind, itemId: string, email: string):
   }
 }
 
-/** Add everyone you have shared with on the server to the saved people (keeps their names). */
-export async function importContacts(): Promise<void> {
-  if (!remote || !userId) return;
-  try {
-    const emails = await remote.sharedWith(userId);
-    await addContacts(emails.map((email) => ({ email })));
-  } catch {
-    // Offline: the saved people are still there.
+// ---- Saved people (names for the emails you share with) -------------------
+
+let contactsRun: Promise<void> | null = null;
+let contactsAgain = false;
+
+/**
+ * Sync the saved people with the server: add everyone you have shared with,
+ * push changes made on this phone, take newer ones from your other phones.
+ */
+export function syncContacts(): Promise<void> {
+  if (!remote || !userId) return Promise.resolve();
+  if (contactsRun) {
+    contactsAgain = true;
+    return contactsRun;
   }
+  contactsRun = (async () => {
+    do {
+      contactsAgain = false;
+      try {
+        await syncContactsOnce(remote!, userId!);
+      } catch {
+        // Offline or refused: this phone's list stays and is pushed next time.
+      }
+    } while (contactsAgain && remote && userId);
+  })().finally(() => {
+    contactsRun = null;
+  });
+  return contactsRun;
+}
+
+async function syncContactsOnce(r: Remote, me: string): Promise<void> {
+  const [shared, server] = await Promise.all([r.sharedWith(me), r.contacts()]);
+  const local = await loadAllContacts();
+  const now = new Date().toISOString();
+  const withShared = [...local, ...missingEmails([...local, ...server], shared).map((email) => ({ email, name: '', updated_at: now }))];
+  const { push } = mergeRemote(withShared, server);
+  if (push.length) await r.putContacts(me, push);
+  // Merge again with what is on the phone now, in case it changed meanwhile.
+  await db.transaction('rw', db.meta, async () => {
+    const latest = await loadAllContacts();
+    const extra = withShared.filter((c) => !latest.some((l) => l.email === c.email));
+    await storeContacts(mergeRemote([...latest, ...extra], server).merged);
+  });
 }
 
 /** Who one of your items is shared with. */

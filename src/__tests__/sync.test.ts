@@ -117,6 +117,10 @@ class FakeServer {
       async sharedWith(me) {
         return [...new Set(s.shareRows.filter((x) => x.created_by === me).map((x) => x.email))];
       },
+      async contacts() {
+        return [];
+      },
+      async putContacts() {},
       async unshare(id) {
         s.shareRows = s.shareRows.filter((x) => !(x.id === id && (member(x.household_id) || x.user_id === userId)));
       },

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { sv } from '../i18n/sv';
 import { contactLabel, removeContact, renameContact, useContacts, type Contact } from '../sync/contacts';
-import { importContacts } from '../sync/controller';
+import { syncContacts } from '../sync/controller';
 
 /** Settings: the people you share with, so their names can be changed or they can be removed from the quick list. */
 export function ContactsCard() {
   const contacts = useContacts();
   useEffect(() => {
-    void importContacts();
+    void syncContacts();
   }, []);
   if (!contacts.length) return null;
   return (

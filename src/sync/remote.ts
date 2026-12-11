@@ -1,6 +1,8 @@
 // The server side of sync, behind a small interface so the engine can be
 // unit-tested against an in-memory fake (src/__tests__/sync.test.ts).
 
+import type { Contact } from './contacts';
+
 export type RemoteTable = 'habit_routines' | 'habit_routine_checks' | 'habit_trackers' | 'habit_variables' | 'habit_entries';
 export type Row = Record<string, unknown> & { id: string };
 
@@ -52,6 +54,10 @@ export interface Remote {
   share(kind: ShareKind, itemId: string, householdId: string, email: string): Promise<void>;
   /** Every email you have shared something with (to suggest them again). */
   sharedWith(me: string): Promise<string[]>;
+  /** Your saved people (with names), removed ones included. */
+  contacts(): Promise<Contact[]>;
+  /** Save people (insert or replace by email). */
+  putContacts(me: string, rows: Contact[]): Promise<void>;
   /** Withdraw a share (owner) or leave it (the person it was shared with). */
   unshare(id: string): Promise<void>;
   /** Per shared routine, the other people in it (the owner, or those it is shared with). */
