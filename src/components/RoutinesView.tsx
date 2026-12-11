@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Routine } from '../db';
 import { sv } from '../i18n/sv';
 import { SharedTag } from './SharedInSheet';
 import { dayKey, isSameDay } from '../lib/dates';
 import { byFirstTime, isDone, isPausedOn, planned, scheduleLabel, slotsOf, streak, timesFor } from '../lib/routines';
-import { setSlot } from '../data/routines';
+import { setSlot, useOthersDone } from '../data/routines';
+import { useRoutinePeople } from '../sync/controller';
+import type { Person } from '../sync/remote';
 import { CheckIcon, ClockIcon, MinusIcon, ChevronDownIcon } from './Icons';
 
 interface Props {
@@ -30,6 +32,11 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
   const pct = plannedList.length ? Math.round((finished.length / plannedList.length) * 100) : 0;
 
   const toggle = (r: Routine, slot: number, on: boolean) => void setSlot(r.id, day, slot, on);
+  // Routines with one check each: how the others are doing on this day.
+  const othersDone = useOthersDone();
+  const people = useRoutinePeople();
+  const othersFor = (r: Routine) => (r.check_mode === 'each' ? people[r.id] ?? [] : []);
+  const others_ = (r: Routine) => <OthersLine r={r} people={othersFor(r)} done={othersDone?.get(r.id)} selected={selected} />;
 
   return (
     <>
@@ -46,7 +53,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
       <div className="stack">
         {active.map((r) => (
           <RoutineRow key={r.id} r={r} times={timesFor(r, selected)} slots={slotsOf(r, slotsFor(r), selected)} streakN={streak(r, slotsFor(r), selected)}
-            isToday={isToday} onToggle={toggle} onEdit={onEdit} />
+            isToday={isToday} onToggle={toggle} onEdit={onEdit} others={others_(r)} />
         ))}
         {plannedList.length === 0 && <div className="card note">{sv.routines.nothingPlanned}</div>}
         {plannedList.length > 0 && active.length === 0 && (
@@ -85,7 +92,10 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
                         <span className="box small on"><CheckIcon size={16} color="var(--on-accent)" /></span>
                       </button>
                       <button type="button" className="row-open finished" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
-                        <span className="row-name struck">{r.name}</span><SharedTag item={r} />
+                        <span className="row-text">
+                          <span><span className="row-name struck">{r.name}</span><SharedTag item={r} /></span>
+                          {others_(r)}
+                        </span>
                         {n > 0 && <span className="streak on">{sv.routines.streak(n)}</span>}
                       </button>
                     </div>
@@ -137,9 +147,10 @@ interface RowProps {
   isToday: boolean;
   onToggle: (r: Routine, slot: number, on: boolean) => void;
   onEdit: (r: Routine) => void;
+  others?: ReactNode;
 }
 
-function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit }: RowProps) {
+function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit, others }: RowProps) {
   const c = slots.filter(Boolean).length;
   const done = c >= r.target;
   const multi = r.target > 1;
@@ -183,6 +194,7 @@ function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit }: Row
                 <span className="row-count">{sv.routines.countOf(c, r.target, isToday)}</span>
               </span>
             )}
+            {others}
           </span>
           {streakN > 0 && <span className={'streak' + (done ? ' on' : '')}>{sv.routines.streak(streakN)}</span>}
         </button>
@@ -195,5 +207,30 @@ function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit }: Row
       </div>
       {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={onToggle} indent={60} />}
     </div>
+  );
+}
+
+/** "anna.svensson@…" → "Anna". */
+export function displayName(email: string | null): string {
+  const first = (email ?? '').split('@')[0].split(/[._+-]/)[0];
+  return first ? first[0].toUpperCase() + first.slice(1) : sv.routines.someone;
+}
+
+/** Under a routine with one check each: whether the others have done it on this day. */
+function OthersLine({ r, people, done, selected }: { r: Routine; people: Person[]; done?: Map<string, Set<string>>; selected: Date }) {
+  if (!people.length) return null;
+  return (
+    <span className="row-others">
+      {people.map((p) => {
+        const n = slotsOf(r, done?.get(p.userId) ?? EMPTY, selected).filter(Boolean).length;
+        const name = displayName(p.email);
+        return (
+          <span key={p.userId} className={'other' + (n >= r.target ? ' on' : '')}>
+            {n >= r.target ? <CheckIcon size={12} /> : null}
+            {n >= r.target ? sv.routines.otherDone(name) : n > 0 ? sv.routines.otherPartly(name, n, r.target) : sv.routines.otherNotYet(name)}
+          </span>
+        );
+      })}
+    </span>
   );
 }

@@ -338,3 +338,6 @@ button{cursor:pointer}
 .share-box .member-list{margin:0}
 .shared-tag{font-size:12px;font-weight:600;color:var(--ink2)}
 .input.textarea{height:auto;min-height:112px;padding:12px 16px;line-height:1.4;resize:vertical}
+.row-others{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:12px;font-weight:600;color:var(--muted)}
+.row-others .other{display:inline-flex;align-items:center;gap:4px}
+.row-others .other.on{color:var(--accent)}

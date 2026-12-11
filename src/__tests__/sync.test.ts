@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { HabitDB } from '../db';
-import { checkId, deleteRoutine, loadDoneSlots, saveRoutine, setSlot } from '../data/routines';
+import { checkId, deleteRoutine, loadDoneSlots, loadOthersDone, saveRoutine, setSlot } from '../data/routines';
 import { addEntry, saveTracker, updateEntry } from '../data/trackers';
 import { isSharedIn, loadAccount } from '../data/account';
 import { dirtyCount, ensureHousehold, loadState, PULL_PAGE, syncOnce, TABLES, type SyncState } from '../sync/engine';
 import type { Cursor, Remote, RemoteTable, Row, ShareKind } from '../sync/remote';
 import { syncConfig } from '../sync/config';
+import { peopleFromShares } from '../sync/supabase';
 
 interface FakeShare {
   id: string;
@@ -15,6 +16,7 @@ interface FakeShare {
   email: string;
   user_id: string | null;
   from_email: string;
+  created_by: string;
   accepted_at: string | null;
 }
 
@@ -109,13 +111,17 @@ class FakeServer {
         if (!parent || parent.household_id !== hid) throw new Error('violates foreign key constraint');
         s.shareRows.push({
           id: `share-${++s.seq}`, household_id: hid, routine_id: kind === 'routine' ? itemId : null, tracker_id: kind === 'tracker' ? itemId : null,
-          email, user_id: null, from_email: FakeServer.email(userId), accepted_at: null,
+          email, user_id: null, from_email: FakeServer.email(userId), created_by: userId, accepted_at: null,
         });
       },
       async unshare(id) {
         s.shareRows = s.shareRows.filter((x) => !(x.id === id && (member(x.household_id) || x.user_id === userId)));
       },
       async sendFeedback() {},
+      async routinePeople(me) {
+        const visible = s.shareRows.filter((x) => x.routine_id && (member(x.household_id) || x.user_id === userId));
+        return peopleFromShares(visible.map((x) => ({ ...x, routine_id: x.routine_id! })), me);
+      },
     };
   }
 
@@ -308,6 +314,11 @@ describe('sync engine', () => {
     await run(b, sb);
     await run(a, sa);
     expect(server.rows('habit_routine_checks').map((r) => r.user_id).sort()).toEqual(['userA', 'userB']);
+    // Each still sees whether the other has done it, and who the other is.
+    expect((await loadOthersDone(a)).get(rid)?.get('userB')?.has('2026-12-11|0')).toBe(true);
+    expect((await loadOthersDone(b)).get(rid)?.get('userA')?.has('2026-12-11|0')).toBe(true);
+    expect((await loadState(a))?.people?.[rid]).toEqual([{ userId: 'userB', email: FakeServer.email('userB') }]);
+    expect((await loadState(b))?.people?.[rid]).toEqual([{ userId: 'userA', email: FakeServer.email('userA') }]);
     // A unchecks their own; B's stays.
     await wait();
     await setSlot(rid, '2026-12-11', 0, false, a);

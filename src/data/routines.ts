@@ -49,6 +49,35 @@ export async function loadDoneSlots(d: HabitDB): Promise<Map<string, Set<string>
   return map;
 }
 
+/** Live map for routines with one check each: routine id → other user id → done `${day}|${slot}`. */
+export function useOthersDone(): Map<string, Map<string, Set<string>>> | undefined {
+  return useLiveQuery(async () => loadOthersDone(db), []);
+}
+
+export async function loadOthersDone(d: HabitDB): Promise<Map<string, Map<string, Set<string>>>> {
+  const me = (await loadAccount(d))?.userId ?? null;
+  const each = new Set((await d.routines.toArray()).filter((r) => r.check_mode === 'each').map((r) => r.id));
+  const out = new Map<string, Map<string, Set<string>>>();
+  if (!each.size) return out;
+  // One row per person and slot (their own check id); the newest decides.
+  const newest = new Map<string, RoutineCheck>();
+  await d.routineChecks.where('routine_id').anyOf([...each]).each((c) => {
+    if (!c.user_id || c.user_id === me) return;
+    const k = `${c.routine_id}|${c.user_id}|${c.day}|${c.slot}`;
+    const cur = newest.get(k);
+    if (!cur || c.updated_at > cur.updated_at) newest.set(k, c);
+  });
+  for (const c of newest.values()) {
+    if (!c.done || c.deleted_at) continue;
+    let byUser = out.get(c.routine_id);
+    if (!byUser) out.set(c.routine_id, (byUser = new Map()));
+    let s = byUser.get(c.user_id!);
+    if (!s) byUser.set(c.user_id!, (s = new Set()));
+    s.add(slotKey(c.day, c.slot));
+  }
+  return out;
+}
+
 /** With one check each, only your own checks count (and ones made before signing in). */
 function countsFor(c: RoutineCheck, mode: CheckMode, me: string | null): boolean {
   return mode === 'shared' || !c.user_id || c.user_id === me;

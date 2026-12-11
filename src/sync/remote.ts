@@ -27,6 +27,12 @@ export interface Access {
 
 export type ShareKind = 'routine' | 'tracker';
 
+/** Someone else taking part in a shared routine. */
+export interface Person {
+  userId: string;
+  email: string | null;
+}
+
 /** A share of one of your items, as the owner sees it. */
 export interface Share {
   id: string;
@@ -46,6 +52,8 @@ export interface Remote {
   share(kind: ShareKind, itemId: string, householdId: string, email: string): Promise<void>;
   /** Withdraw a share (owner) or leave it (the person it was shared with). */
   unshare(id: string): Promise<void>;
+  /** Per shared routine, the other people in it (the owner, or those it is shared with). */
+  routinePeople(me: string): Promise<Record<string, Person[]>>;
   /** Send feedback from Settings. Only readable in the Supabase dashboard. */
   sendFeedback(message: string, appVersion: string): Promise<void>;
 }

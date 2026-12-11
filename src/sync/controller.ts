@@ -9,7 +9,7 @@ import { db } from '../db';
 import { newId } from '../data/routines';
 import { syncConfig } from './config';
 import { dirtyCount, ensureHousehold, forgetSync, loadState, syncOnce, type SyncState } from './engine';
-import type { Remote, Share, SharedIn, ShareKind } from './remote';
+import type { Person, Remote, Share, SharedIn, ShareKind } from './remote';
 import { getClient, signIn as sbSignIn, supabaseRemote, type SignInError, type SupabaseClient } from './supabase';
 
 export interface SyncStatus {
@@ -282,4 +282,9 @@ export async function sendFeedback(message: string): Promise<'ok' | 'offline' | 
   } catch (err) {
     return isOffline(err) ? 'offline' : 'failed';
   }
+}
+
+/** Per shared routine, the other people in it, as of the last sync. */
+export function useRoutinePeople(): Record<string, Person[]> {
+  return useLiveQuery(async () => (await loadState(db))?.people ?? {}, []) ?? {};
 }

@@ -4,7 +4,7 @@
 
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { SyncConfig } from './config';
-import type { Access, Cursor, Remote, RemoteTable, Row, Share, ShareKind } from './remote';
+import type { Access, Cursor, Person, Remote, RemoteTable, Row, Share, ShareKind } from './remote';
 
 let clientPromise: Promise<SupabaseClient> | null = null;
 
@@ -70,6 +70,12 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
       const { error } = await sb.from('habit_shares').delete().eq('id', id);
       fail(error);
     },
+    async routinePeople(me: string) {
+      // Row-level security returns shares of your own routines and shares made to you.
+      const { data, error } = await sb.from('habit_shares').select('routine_id,user_id,email,created_by,from_email').not('routine_id', 'is', null);
+      fail(error);
+      return peopleFromShares((data ?? []) as ShareRow[], me);
+    },
     async sendFeedback(message: string, appVersion: string) {
       const { data: u } = await sb.auth.getUser();
       // No .select(): the table can't be read back, only written.
@@ -81,6 +87,28 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
       fail(error);
     },
   };
+}
+
+interface ShareRow {
+  routine_id: string;
+  user_id: string | null;
+  email: string;
+  created_by: string;
+  from_email: string | null;
+}
+
+/** Shares of your routines name who they're shared with; a share made to you names the owner. */
+export function peopleFromShares(rows: ShareRow[], me: string): Record<string, Person[]> {
+  const out: Record<string, Person[]> = {};
+  const add = (rid: string, p: Person) => {
+    const list = (out[rid] ??= []);
+    if (p.userId !== me && !list.some((x) => x.userId === p.userId)) list.push(p);
+  };
+  for (const r of rows) {
+    if (r.user_id === me) add(r.routine_id, { userId: r.created_by, email: r.from_email });
+    else if (r.user_id) add(r.routine_id, { userId: r.user_id, email: r.email });
+  }
+  return out;
 }
 
 export type SignInError = 'credentials' | 'network' | 'other';

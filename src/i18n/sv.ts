@@ -31,6 +31,10 @@ export const sv = {
 
 
   routines: {
+    someone: 'Någon',
+    otherDone: (name: string) => `${name} har gjort den`,
+    otherPartly: (name: string, n: number, of: number) => `${name}: ${n} av ${of}`,
+    otherNotYet: (name: string) => `${name}: inte än`,
     everyDay: 'Varje dag',
     weekdays: 'Vardagar',
     weekends: 'Helger',
