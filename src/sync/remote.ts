@@ -10,13 +10,25 @@ export interface Cursor {
   id: string;
 }
 
-export interface Member {
-  user_id: string;
-  email: string | null;
-  role: 'owner' | 'member';
+/** A routine or tracker someone shared with the signed-in user. */
+export interface SharedIn {
+  id: string; // the share, used to leave it
+  household_id: string;
+  routine_id: string | null;
+  tracker_id: string | null;
+  from_email: string | null;
 }
 
-export interface Invite {
+/** What the signed-in user can reach: their own households and items shared with them. */
+export interface Access {
+  households: string[];
+  shared: SharedIn[];
+}
+
+export type ShareKind = 'routine' | 'tracker';
+
+/** A share of one of your items, as the owner sees it. */
+export interface Share {
   id: string;
   email: string;
   accepted_at: string | null;
@@ -25,13 +37,13 @@ export interface Invite {
 export interface Remote {
   /** Insert or update rows (the server keeps the newest updated_at). */
   upsert(table: RemoteTable, rows: Row[]): Promise<void>;
-  /** Rows of the household changed after the cursor, oldest first, at most `limit`. */
+  /** Rows of the household (that the user may see) changed after the cursor, oldest first, at most `limit`. */
   pull(table: RemoteTable, householdId: string, after: Cursor | null, limit: number): Promise<Row[]>;
-  /** Join households the user is invited to, then list the user's households. */
-  myHouseholds(): Promise<string[]>;
+  /** Accept shares sent to the user's email, then list what the user can reach. */
+  access(): Promise<Access>;
   createHousehold(id: string): Promise<void>;
-  members(householdId: string): Promise<Member[]>;
-  invites(householdId: string): Promise<Invite[]>;
-  invite(householdId: string, email: string): Promise<void>;
-  withdrawInvite(id: string): Promise<void>;
+  shares(kind: ShareKind, itemId: string): Promise<Share[]>;
+  share(kind: ShareKind, itemId: string, householdId: string, email: string): Promise<void>;
+  /** Withdraw a share (owner) or leave it (the person it was shared with). */
+  unshare(id: string): Promise<void>;
 }

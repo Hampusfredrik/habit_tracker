@@ -5,6 +5,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Entry, type HabitDB, type Meta, type Routine, type RoutineCheck, type Tracker, type Variable } from '../db';
 import { dayKey } from '../lib/dates';
+import { ACCOUNT_KEY } from './account';
 
 export const BACKUP_APP = 'vanor';
 export const BACKUP_VERSION = 1;
@@ -12,7 +13,8 @@ export const BACKUP_VERSION = 1;
 export const LAST_BACKUP_KEY = 'lastBackup';
 /** This phone's sync sign-in state (src/sync/engine.ts). Never part of a backup. */
 const SYNC_KEY = 'sync';
-const LOCAL_ONLY = new Set([LAST_BACKUP_KEY, SYNC_KEY]);
+/** Which account this phone uses (src/data/account.ts). Never part of a backup either. */
+const LOCAL_ONLY = new Set([LAST_BACKUP_KEY, SYNC_KEY, ACCOUNT_KEY]);
 
 export interface Backup {
   app: typeof BACKUP_APP;
@@ -91,6 +93,7 @@ export async function restoreBackup(b: Backup, d: HabitDB = db): Promise<void> {
   await d.transaction('rw', [d.routines, d.routineChecks, d.trackers, d.variables, d.entries, d.meta], async () => {
     const lastBackup = await d.meta.get(LAST_BACKUP_KEY);
     const syncState = await d.meta.get(SYNC_KEY);
+    const account = await d.meta.get(ACCOUNT_KEY);
     await Promise.all([d.routines.clear(), d.routineChecks.clear(), d.trackers.clear(), d.variables.clear(), d.entries.clear(), d.meta.clear()]);
     await d.routines.bulkAdd(b.tables.routines);
     await d.routineChecks.bulkAdd(b.tables.routineChecks);
@@ -99,6 +102,7 @@ export async function restoreBackup(b: Backup, d: HabitDB = db): Promise<void> {
     await d.entries.bulkAdd(b.tables.entries);
     await d.meta.bulkAdd(b.tables.meta.filter((m) => !LOCAL_ONLY.has(m.key)));
     if (lastBackup) await d.meta.put(lastBackup);
+    if (account) await d.meta.put(account);
     // Stay signed in, but pull everything again: the local rows were replaced.
     // Restored rows are marked for upload; newer server copies still win.
     if (syncState) {

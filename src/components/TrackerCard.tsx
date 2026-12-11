@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { Entry, Tracker, Variable } from '../db';
 import { sv } from '../i18n/sv';
+import { SharedTag } from './SharedInSheet';
 import { dayKey, formatTime, isSameDay } from '../lib/dates';
 import {
   ago, binaryLabel, choicesOf, dayPercent, entryLabel, fmtDur, formatNumber, logTime, onColor, toVal, typeTag, type Val,
@@ -138,7 +139,7 @@ export function TrackerCard(p: Props) {
     <div className="card tracker-card">
       <div className="tc-head">
         <div className="tc-title">
-          <span className="tc-name">{tr.name}</span>
+          <span className="tc-name">{tr.name}<SharedTag item={tr} /></span>
           <span className="tc-last">{lastLabelFor(p, selected, now)}</span>
         </div>
         <div className="tc-right">
@@ -373,7 +374,7 @@ export function TrackerCompactCard(p: TrackerData & { selected: Date; now: numbe
     <div className="card tracker-compact-wrap">
     <button type="button" className="tracker-compact" aria-label={sv.trackers.openAria(p.tracker.name)} onClick={p.onOpen}>
       <span className="tc-title grow">
-        <span className="tc-name">{p.tracker.name}</span>
+        <span className="tc-name">{p.tracker.name}<SharedTag item={p.tracker} /></span>
         <span className="tc-last">{lastLabelFor(p, p.selected, p.now)}</span>
         <span className="swatches" aria-hidden="true">{p.vars.map((v) => <span key={v.id} className="swatch" style={{ background: p.colorOf(v.id) }} />)}</span>
         <span className="hint">{sv.trackers.varSummary(p.vars.length)}</span>

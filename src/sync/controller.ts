@@ -3,12 +3,13 @@
 // Without the build-time config it does nothing and makes no network calls.
 
 import { liveQuery } from 'dexie';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useSyncExternalStore } from 'react';
 import { db } from '../db';
 import { newId } from '../data/routines';
 import { syncConfig } from './config';
 import { dirtyCount, ensureHousehold, forgetSync, loadState, syncOnce, type SyncState } from './engine';
-import type { Remote } from './remote';
+import type { Remote, Share, SharedIn, ShareKind } from './remote';
 import { getClient, signIn as sbSignIn, supabaseRemote, type SignInError, type SupabaseClient } from './supabase';
 
 export interface SyncStatus {
@@ -151,4 +152,57 @@ export async function signOut(): Promise<void> {
 
 export function getRemote(): Remote | null {
   return remote;
+}
+
+// ---- Sharing single routines and trackers ----------------------------------
+
+export type ShareResult = 'ok' | 'self' | 'exists' | 'offline' | 'failed';
+
+/** Share one of your routines or trackers with an email address. */
+export async function shareItem(kind: ShareKind, itemId: string, email: string): Promise<ShareResult> {
+  const address = email.trim().toLowerCase();
+  if (!remote || !userId) return 'failed';
+  if (address === status.email?.toLowerCase()) return 'self';
+  // The item must be on the server before it can be shared.
+  const table = kind === 'routine' ? db.routines : db.trackers;
+  const before = await table.get(itemId);
+  if (!before?.household_id || before.dirty) await syncNow();
+  const item = await table.get(itemId);
+  const own = state?.householdId;
+  if (!item || !own || item.household_id !== own || item.dirty) return status.error === 'offline' ? 'offline' : 'failed';
+  try {
+    const existing = await remote.shares(kind, itemId);
+    if (existing.some((s) => s.email === address)) return 'exists';
+    await remote.share(kind, itemId, own, address);
+    return 'ok';
+  } catch (err) {
+    return isOffline(err) ? 'offline' : 'failed';
+  }
+}
+
+/** Who one of your items is shared with. */
+export async function listShares(kind: ShareKind, itemId: string): Promise<Share[] | null> {
+  if (!remote || !userId) return null;
+  try {
+    return await remote.shares(kind, itemId);
+  } catch {
+    return null;
+  }
+}
+
+/** Stop sharing (owner), or leave something shared with you; it then disappears from this phone. */
+export async function unshare(shareId: string, leaving = false): Promise<boolean> {
+  if (!remote) return false;
+  try {
+    await remote.unshare(shareId);
+    if (leaving) await syncNow();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** What others share with you, as of the last sync. */
+export function useSharedIn(): SharedIn[] {
+  return useLiveQuery(async () => (await loadState(db))?.shared ?? [], []) ?? [];
 }

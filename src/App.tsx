@@ -24,6 +24,8 @@ import { ExportSheet } from './components/ExportSheet';
 import { FULL_CARD_MAX } from './components/TrackersView';
 import { TabBar } from './components/TabBar';
 import { startSync } from './sync/controller';
+import { isSharedIn, useAccount } from './data/account';
+import { SharedInSheet } from './components/SharedInSheet';
 
 function useSystemDark(): boolean {
   const q = '(prefers-color-scheme: dark)';
@@ -81,6 +83,8 @@ export default function App() {
   const [sheet, setSheet] = useState<
     { kind: 'routine'; item: Routine | null; name?: string } | { kind: 'tracker'; item: Tracker | null; name?: string } | null
   >(null);
+  const account = useAccount();
+  const sharedIn = !!sheet?.item && isSharedIn(sheet.item, account);
   const switchKind = (k: Kind, name: string) => setSheet({ kind: k, item: null, name } as typeof sheet);
   // Tracker being exported (Overview → Exportera).
   const [exportId, setExportId] = useState<string | null>(null);
@@ -241,7 +245,10 @@ export default function App() {
         {tab === 'installningar' && <SettingsScreen theme={theme} onTheme={chooseTheme} persisted={persisted} />}
       </main>
       <TabBar current={tab} onChange={changeTab} />
-      {sheet?.kind === 'routine' && (
+      {sheet?.item && sharedIn && (
+        <SharedInSheet key={'s' + sheet.item.id} kind={sheet.kind} item={sheet.item} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.kind === 'routine' && !sharedIn && (
         <RoutineSheet
           key={'r' + (sheet.item?.id ?? 'new')}
           routine={sheet.item}
@@ -252,7 +259,7 @@ export default function App() {
           onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('rutiner'); } }}
         />
       )}
-      {sheet?.kind === 'tracker' && (
+      {sheet?.kind === 'tracker' && !sharedIn && (
         <TrackerSheet
           key={'t' + (sheet.item?.id ?? 'new')}
           tracker={sheet.item}

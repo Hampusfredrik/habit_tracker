@@ -5,6 +5,7 @@ import { MAX_VARIABLES, VARIABLE_TYPES, variableColors } from '../lib/trackers';
 import { deleteTracker, saveTracker, type VariableDraft } from '../data/trackers';
 import { ChevronDownIcon, CloseIcon, SmallPlusIcon, SlidersIcon } from './Icons';
 import { Switch } from './RoutineSheet';
+import { ShareSection } from './ShareSection';
 
 interface Props {
   tracker: Tracker | null; // null = new
@@ -141,6 +142,8 @@ export function TrackerSheet({ tracker, variables, dark, initialName = '', onClo
             </div>
           </div>
         )}
+
+        {tracker && <ShareSection kind="tracker" itemId={tracker.id} />}
 
         <button type="button" className="btn-primary" disabled={!valid || busy} onClick={save}>
           {editing ? sv.sheet.saveChanges : sv.trackerSheet.addTracker}

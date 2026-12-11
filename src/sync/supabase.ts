@@ -4,7 +4,7 @@
 
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { SyncConfig } from './config';
-import type { Cursor, Invite, Member, Remote, RemoteTable, Row } from './remote';
+import type { Access, Cursor, Remote, RemoteTable, Row, Share, ShareKind } from './remote';
 
 let clientPromise: Promise<SupabaseClient> | null = null;
 
@@ -40,32 +40,34 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
       fail(error);
       return (data ?? []) as Row[];
     },
-    async myHouseholds() {
-      const { data, error } = await sb.rpc('habit_accept_invites');
+    async access() {
+      const { data, error } = await sb.rpc('habit_accept_shares');
       fail(error);
-      return ((data ?? []) as unknown[]).map(String);
+      const a = (data ?? {}) as Partial<Access>;
+      return { households: (a.households ?? []).map(String), shared: a.shared ?? [] };
     },
     async createHousehold(id: string) {
       const { error } = await sb.rpc('habit_create_household', { hid: id });
       fail(error);
     },
-    async members(householdId: string) {
-      const { data, error } = await sb.from('habit_members').select('user_id,email,role').eq('household_id', householdId).order('created_at');
+    async shares(kind: ShareKind, itemId: string) {
+      const { data, error } = await sb.from('habit_shares').select('id,email,accepted_at').eq(`${kind}_id`, itemId).order('created_at');
       fail(error);
-      return (data ?? []) as Member[];
+      return (data ?? []) as Share[];
     },
-    async invites(householdId: string) {
-      const { data, error } = await sb.from('habit_invites').select('id,email,accepted_at').eq('household_id', householdId).is('accepted_at', null).order('created_at');
-      fail(error);
-      return (data ?? []) as Invite[];
-    },
-    async invite(householdId: string, email: string) {
+    async share(kind: ShareKind, itemId: string, householdId: string, email: string) {
       const { data: u } = await sb.auth.getUser();
-      const { error } = await sb.from('habit_invites').insert({ household_id: householdId, email: email.trim().toLowerCase(), created_by: u.user?.id });
+      const { error } = await sb.from('habit_shares').insert({
+        household_id: householdId,
+        [`${kind}_id`]: itemId,
+        email: email.trim().toLowerCase(),
+        from_email: u.user?.email?.toLowerCase() ?? null,
+        created_by: u.user?.id,
+      });
       fail(error);
     },
-    async withdrawInvite(id: string) {
-      const { error } = await sb.from('habit_invites').delete().eq('id', id);
+    async unshare(id: string) {
+      const { error } = await sb.from('habit_shares').delete().eq('id', id);
       fail(error);
     },
   };

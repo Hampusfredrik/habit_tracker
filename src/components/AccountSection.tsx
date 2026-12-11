@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { sv } from '../i18n/sv';
 import { ago } from '../lib/trackers';
 import { useNow } from '../lib/useNow';
-import { getRemote, signIn, signOut, syncNow, useSyncStatus } from '../sync/controller';
-import type { Invite, Member } from '../sync/remote';
+import { signIn, signOut, syncNow, useSyncStatus } from '../sync/controller';
 
 /** Settings → Synk och delning. */
 export function AccountSection() {
@@ -79,93 +78,8 @@ function SignedIn() {
           <button type="button" className="btn-outline" onClick={() => void signOut()}>{sv.settings.signOut}</button>
         </div>
         <span className="hint">{sv.settings.signOutHint}</span>
+        <span className="hint">{sv.settings.sharingHint}</span>
       </div>
-      {st.householdId && <Sharing householdId={st.householdId} email={st.email ?? ''} />}
     </>
-  );
-}
-
-function Sharing({ householdId, email }: { householdId: string; email: string }) {
-  const ids = useId();
-  const [members, setMembers] = useState<Member[]>([]);
-  const [invites, setInvites] = useState<Invite[]>([]);
-  const [address, setAddress] = useState('');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    const r = getRemote();
-    if (!r) return;
-    try {
-      const [m, i] = await Promise.all([r.members(householdId), r.invites(householdId)]);
-      setMembers(m);
-      setInvites(i);
-    } catch {
-      // Offline: keep what we have.
-    }
-  }, [householdId]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const invite = async (e: FormEvent) => {
-    e.preventDefault();
-    const a = address.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) {
-      setNote(sv.settings.badEmail);
-      return;
-    }
-    setBusy(true);
-    try {
-      await getRemote()?.invite(householdId, a);
-      setAddress('');
-      setNote(sv.settings.invited(a));
-      await load();
-    } catch {
-      setNote(sv.settings.inviteFailed);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const withdraw = async (id: string) => {
-    try {
-      await getRemote()?.withdrawInvite(id);
-    } finally {
-      await load();
-    }
-  };
-
-  return (
-    <div className="card stack">
-      <span className="label">{sv.settings.sharing}</span>
-      <span className="text">{sv.settings.sharingBody}</span>
-      {members.length > 0 && (
-        <ul className="member-list" aria-label={sv.settings.members}>
-          {members.map((m) => (
-            <li key={m.user_id}>
-              <span className="member-email">{m.email ?? '–'}</span>
-              <span className="hint">{[m.role === 'owner' ? sv.settings.owner : '', m.email === email ? sv.settings.you : ''].filter(Boolean).join(', ')}</span>
-            </li>
-          ))}
-          {invites.map((i) => (
-            <li key={i.id}>
-              <span className="member-email">{i.email}</span>
-              <span className="hint">{sv.settings.pending}</span>
-              <button type="button" className="text-btn danger" aria-label={sv.settings.withdrawAria(i.email)} onClick={() => void withdraw(i.id)}>{sv.settings.withdraw}</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form className="field" onSubmit={invite}>
-        <label htmlFor={`${ids}-invite`} className="label">{sv.settings.inviteEmail}</label>
-        <div className="invite-row">
-          <input id={`${ids}-invite`} className="input" type="email" inputMode="email" autoCapitalize="none" autoComplete="off"
-            value={address} onChange={(e) => { setAddress(e.target.value); setNote(''); }} />
-          <button type="submit" className="btn-primary small" disabled={busy || !address.trim()}>{sv.settings.invite}</button>
-        </div>
-      </form>
-      {note && <span className="status-note" role="status">{note}</span>}
-    </div>
   );
 }

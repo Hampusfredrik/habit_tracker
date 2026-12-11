@@ -1,22 +1,39 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { HabitDB } from '../db';
-import { checkId, deleteRoutine, saveRoutine, setSlot } from '../data/routines';
+import { checkId, deleteRoutine, loadDoneSlots, saveRoutine, setSlot } from '../data/routines';
 import { addEntry, saveTracker, updateEntry } from '../data/trackers';
+import { isSharedIn, loadAccount } from '../data/account';
 import { dirtyCount, ensureHousehold, loadState, PULL_PAGE, syncOnce, TABLES, type SyncState } from '../sync/engine';
-import type { Cursor, Remote, RemoteTable, Row } from '../sync/remote';
+import type { Cursor, Remote, RemoteTable, Row, ShareKind } from '../sync/remote';
 import { syncConfig } from '../sync/config';
+
+interface FakeShare {
+  id: string;
+  household_id: string;
+  routine_id: string | null;
+  tracker_id: string | null;
+  email: string;
+  user_id: string | null;
+  from_email: string;
+  accepted_at: string | null;
+}
 
 /**
  * In-memory stand-in for the Supabase tables, with the same rules as the
- * migration: last write wins on updated_at (habit_touch), every write gets a
- * server time (one per upsert call, like a transaction), and a user only sees
- * and writes rows of households they belong to (RLS).
+ * migrations: last write wins on updated_at (habit_touch), every write gets a
+ * server time (one per upsert call, like a transaction), and row-level
+ * security: your own household fully; a routine or tracker shared with you
+ * read-only, plus its checks or entries read and write.
  */
 class FakeServer {
   tables = new Map<RemoteTable, Map<string, Row>>();
   members = new Map<string, Set<string>>(); // household → users
+  shareRows: FakeShare[] = [];
   clock = Date.UTC(2026, 11, 11, 12, 0, 0);
   failNext = 0;
+  seq = 0;
+
+  static email = (user: string) => `${user.toLowerCase()}@example.test`;
 
   tick(): string {
     this.clock += 1000;
@@ -25,7 +42,20 @@ class FakeServer {
 
   remoteFor(userId: string): Remote {
     const s = this;
-    const mine = (hid: unknown) => s.members.get(String(hid))?.has(userId) ?? false;
+    const member = (hid: unknown) => s.members.get(String(hid))?.has(userId) ?? false;
+    const sharedRoutine = (id: unknown) => s.shareRows.some((x) => x.routine_id === id && x.user_id === userId);
+    const sharedTracker = (id: unknown) => s.shareRows.some((x) => x.tracker_id === id && x.user_id === userId);
+    const canRead = (t: RemoteTable, r: Row) => {
+      if (member(r.household_id)) return true;
+      if (t === 'habit_routines') return sharedRoutine(r.id);
+      if (t === 'habit_routine_checks') return sharedRoutine(r.routine_id);
+      if (t === 'habit_trackers') return sharedTracker(r.id);
+      return sharedTracker(r.tracker_id); // variables, entries
+    };
+    const canWrite = (t: RemoteTable, r: Row) =>
+      member(r.household_id) ||
+      (t === 'habit_routine_checks' && sharedRoutine(r.routine_id)) ||
+      (t === 'habit_entries' && sharedTracker(r.tracker_id));
     const table = (t: RemoteTable) => {
       if (!s.tables.has(t)) s.tables.set(t, new Map());
       return s.tables.get(t)!;
@@ -38,8 +68,9 @@ class FakeServer {
         }
         const ts = s.tick();
         for (const r of rows) {
-          if (!mine(r.household_id)) throw new Error('new row violates row-level security policy');
           const old = table(t).get(r.id);
+          if (!canWrite(t, r) || (old && !canWrite(t, old))) throw new Error('new row violates row-level security policy');
+          if (old && old.household_id !== r.household_id) throw new Error('household_id cannot change');
           if (old && String(r.updated_at) < String(old.updated_at)) continue;
           table(t).set(r.id, { ...structuredClone(r), server_updated_at: ts });
         }
@@ -47,7 +78,7 @@ class FakeServer {
       async pull(t, hid, after: Cursor | null, limit) {
         const key = (r: Row) => [new Date(String(r.server_updated_at)).getTime(), r.id] as const;
         return [...table(t).values()]
-          .filter((r) => r.household_id === hid && mine(hid))
+          .filter((r) => r.household_id === hid && canRead(t, r))
           .filter((r) => {
             if (!after) return true;
             const [ts, id] = key(r);
@@ -58,16 +89,32 @@ class FakeServer {
           .slice(0, limit)
           .map((r) => structuredClone(r));
       },
-      async myHouseholds() {
-        return [...s.members].filter(([, u]) => u.has(userId)).map(([h]) => h);
+      async access() {
+        const em = FakeServer.email(userId);
+        for (const x of s.shareRows) if (x.email === em && !x.user_id) Object.assign(x, { user_id: userId, accepted_at: new Date(s.clock).toISOString() });
+        return {
+          households: [...s.members].filter(([, u]) => u.has(userId)).map(([h]) => h),
+          shared: s.shareRows.filter((x) => x.user_id === userId).map(({ id, household_id, routine_id, tracker_id, from_email }) => ({ id, household_id, routine_id, tracker_id, from_email })),
+        };
       },
       async createHousehold(id) {
         s.members.set(id, new Set([userId]));
       },
-      async members() { return []; },
-      async invites() { return []; },
-      async invite() {},
-      async withdrawInvite() {},
+      async shares(kind: ShareKind, itemId) {
+        return s.shareRows.filter((x) => member(x.household_id) && x[`${kind}_id`] === itemId).map(({ id, email, accepted_at }) => ({ id, email, accepted_at }));
+      },
+      async share(kind: ShareKind, itemId, hid, email) {
+        if (!member(hid)) throw new Error('new row violates row-level security policy');
+        const parent = table(kind === 'routine' ? 'habit_routines' : 'habit_trackers').get(itemId);
+        if (!parent || parent.household_id !== hid) throw new Error('violates foreign key constraint');
+        s.shareRows.push({
+          id: `share-${++s.seq}`, household_id: hid, routine_id: kind === 'routine' ? itemId : null, tracker_id: kind === 'tracker' ? itemId : null,
+          email, user_id: null, from_email: FakeServer.email(userId), accepted_at: null,
+        });
+      },
+      async unshare(id) {
+        s.shareRows = s.shareRows.filter((x) => !(x.id === id && (member(x.household_id) || x.user_id === userId)));
+      },
     };
   }
 
@@ -89,19 +136,52 @@ afterEach(async () => {
 let n = 0;
 const newId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 const today = new Date(2026, 11, 11);
+const everyDay = [0, 1, 2, 3, 4, 5, 6];
 
-async function signIn(d: HabitDB, server: FakeServer, user: string): Promise<{ remote: Remote; state: SyncState }> {
+type Session = { remote: Remote; state: SyncState };
+async function signIn(d: HabitDB, server: FakeServer, user: string): Promise<Session> {
   const remote = server.remoteFor(user);
   return { remote, state: await ensureHousehold(d, remote, user, newId) };
 }
-const run = async (d: HabitDB, r: { remote: Remote; state: SyncState }) => syncOnce(d, r.remote, (await loadState(d)) ?? r.state);
+const run = async (d: HabitDB, r: Session) => syncOnce(d, r.remote, (await loadState(d)) ?? r.state);
 const wait = () => new Promise((r) => setTimeout(r, 5)); // so updated_at differs
+
+/** A on one phone with a tracker shared with B on another phone, both synced. */
+async function sharedTrackerSetup() {
+  const server = new FakeServer();
+  const a = device();
+  const sa = await signIn(a, server, 'userA');
+  const tid = await saveTracker({ name: 'Mat', combine: false, variables: [{ label: 'Flaska', type: 'number', unit: 'ml', levels: '' }] }, undefined, a);
+  const [v] = await a.variables.where('tracker_id').equals(tid).toArray();
+  await run(a, sa);
+  await sa.remote.share('tracker', tid, sa.state.householdId, FakeServer.email('userB'));
+  const b = device();
+  const sb = await signIn(b, server, 'userB');
+  await run(b, sb);
+  return { server, a, sa, b, sb, tid, v };
+}
+
+async function sharedRoutineSetup(mode: 'shared' | 'each') {
+  const server = new FakeServer();
+  const a = device();
+  const sa = await signIn(a, server, 'userA');
+  const rid = await saveRoutine({ name: 'Medicin', days: everyDay, target: 1, times: null, paused: false }, today, undefined, a);
+  if (mode === 'each') await saveRoutine({ name: 'Medicin', days: everyDay, target: 1, times: null, paused: false, checkMode: 'each' }, today, rid, a);
+  await run(a, sa);
+  await sa.remote.share('routine', rid, sa.state.householdId, FakeServer.email('userB'));
+  const b = device();
+  const sb = await signIn(b, server, 'userB');
+  await run(b, sb);
+  return { server, a, sa, b, sb, rid };
+}
+
+const doneOn = async (d: HabitDB, rid: string, day: string) => (await loadDoneSlots(d)).get(rid)?.has(`${day}|0`) ?? false;
 
 describe('sync engine', () => {
   it('first sign-in makes a household and uploads what is already on the phone', async () => {
     const server = new FakeServer();
     const a = device();
-    const rid = await saveRoutine({ name: 'Vitaminer', days: [0, 1, 2, 3, 4, 5, 6], target: 1, times: ['08:00'], paused: false }, today, undefined, a);
+    const rid = await saveRoutine({ name: 'Vitaminer', days: everyDay, target: 1, times: ['08:00'], paused: false }, today, undefined, a);
     await setSlot(rid, '2026-12-11', 0, true, a);
     const tid = await saveTracker({ name: 'Mat', combine: true, variables: [{ label: 'Vänster', type: 'count', unit: '', levels: '' }, { label: 'Flaska', type: 'number', unit: 'ml', levels: '' }] }, undefined, a);
     const [v1, v2] = await a.variables.where('tracker_id').equals(tid).sortBy('sort');
@@ -112,47 +192,64 @@ describe('sync engine', () => {
     expect(res.pushed).toBe(6);
     expect(await dirtyCount(a)).toBe(0);
     for (const t of TABLES) expect(server.rows(t.remote).every((r) => r.household_id === sa.state.householdId)).toBe(true);
-    expect(server.rows('habit_routines')[0]).toMatchObject({ name: 'Vitaminer', times: ['08:00'], time_overrides: [] });
+    expect(server.rows('habit_routines')[0]).toMatchObject({ name: 'Vitaminer', times: ['08:00'], time_overrides: [], check_mode: 'shared' });
     // A grouped entry stays one row with both variables.
-    expect(server.rows('habit_entries')[0].vals).toEqual({ [v1.id]: true, [v2.id]: 90.5 });
+    expect(server.rows('habit_entries')[0]).toMatchObject({ vals: { [v1.id]: true, [v2.id]: 90.5 }, created_by: 'userA' });
+    expect(server.rows('habit_routine_checks')[0].user_id).toBe('userA');
     expect((await a.routines.get(rid))?.household_id).toBe(sa.state.householdId);
+    expect(await loadAccount(a)).toEqual({ userId: 'userA', householdId: sa.state.householdId });
   });
 
-  it('a second phone in the household gets everything, with times in the app format', async () => {
-    const server = new FakeServer();
-    const a = device();
-    const sa = await signIn(a, server, 'userA');
-    const tid = await saveTracker({ name: 'Blöjbyte', combine: true, variables: [{ label: 'Kiss', type: 'count', unit: '', levels: '' }, { label: 'Bajs', type: 'count', unit: '', levels: '' }] }, undefined, a);
-    const vars = await a.variables.where('tracker_id').equals(tid).sortBy('sort');
-    const eid = await addEntry(tid, new Date(2026, 11, 11, 9, 15), { [vars[0].id]: true, [vars[1].id]: true }, null, a);
-    await run(a, sa);
+  it('a shared tracker reaches the other person, who can log in it', async () => {
+    const { server, a, sa, b, sb, tid, v } = await sharedTrackerSetup();
+    const tracker = await b.trackers.get(tid);
+    expect(tracker?.name).toBe('Mat');
+    expect(isSharedIn(tracker!, await loadAccount(b))).toBe(true);
+    expect(isSharedIn((await a.trackers.get(tid))!, await loadAccount(a))).toBe(false);
+    expect(await b.variables.where('tracker_id').equals(tid).count()).toBe(1);
+    expect((await loadState(b))?.shared?.[0]).toMatchObject({ tracker_id: tid, from_email: FakeServer.email('userA') });
 
-    server.members.get(sa.state.householdId)!.add('userB'); // B accepted an invite
-    const b = device();
-    const sb = await signIn(b, server, 'userB');
-    expect(sb.state.householdId).toBe(sa.state.householdId);
-    const res = await run(b, sb);
-    expect(res.pulled).toBe(4);
-    const e = await b.entries.get(eid);
+    const eid = await addEntry(tid, new Date(2026, 11, 11, 9, 15), { [v.id]: 120 }, null, b);
+    await run(b, sb);
+    expect(server.rows('habit_entries')[0]).toMatchObject({ id: eid, household_id: sa.state.householdId, created_by: 'userB' });
+    await run(a, sa);
+    const e = await a.entries.get(eid);
     expect(e?.at).toBe(new Date(2026, 11, 11, 9, 15).toISOString());
-    expect(e?.vals).toEqual({ [vars[0].id]: true, [vars[1].id]: true });
+    expect(e?.vals).toEqual({ [v.id]: 120 });
     expect(e?.dirty).toBe(0);
+  });
+
+  it("the other person can't change the shared item itself; their edit stays on their phone", async () => {
+    const { server, b, sb, tid } = await sharedTrackerSetup();
+    await wait();
+    await saveTracker({ name: 'Ändrat', combine: false, variables: [{ label: 'Flaska', type: 'number', unit: 'ml', levels: '' }] }, tid, b);
+    await run(b, sb); // does not throw
+    expect(server.rows('habit_trackers')[0].name).toBe('Mat');
     expect(await dirtyCount(b)).toBe(0);
+    // The server refuses it too.
+    const [row] = server.rows('habit_trackers');
+    await expect(sb.remote.upsert('habit_trackers', [{ ...row, name: 'Hack', updated_at: '2030-01-01T00:00:00.000Z' }])).rejects.toThrow('row-level security');
+  });
+
+  it('only the shared item is visible, not the rest of either household', async () => {
+    const { server, a, sa, b, sb, tid } = await sharedTrackerSetup();
+    await saveRoutine({ name: 'A privat', days: [0], target: 1, times: null, paused: false }, today, undefined, a);
+    await saveTracker({ name: 'A annan', combine: false, variables: [] }, undefined, a);
+    await saveRoutine({ name: 'B privat', days: [0], target: 1, times: null, paused: false }, today, undefined, b);
+    await run(a, sa);
+    await run(b, sb);
+    await run(a, sa);
+    expect((await b.routines.toArray()).map((r) => r.name)).toEqual(['B privat']);
+    expect((await b.trackers.toArray()).map((t) => t.id)).toEqual([tid]);
+    expect((await a.routines.toArray()).map((r) => r.name)).toEqual(['A privat']);
+    expect(server.rows('habit_routines').find((r) => r.name === 'B privat')?.household_id).toBe(sb.state.householdId);
   });
 
   it('last write wins, on both phones and on the server', async () => {
-    const server = new FakeServer();
-    const a = device();
-    const sa = await signIn(a, server, 'userA');
-    const tid = await saveTracker({ name: 'Mat', combine: false, variables: [{ label: 'Flaska', type: 'number', unit: 'ml', levels: '' }] }, undefined, a);
-    const [v] = await a.variables.where('tracker_id').equals(tid).toArray();
+    const { server, a, sa, b, sb, tid, v } = await sharedTrackerSetup();
     const eid = await addEntry(tid, new Date(2026, 11, 11, 7), { [v.id]: 100 }, null, a);
     await run(a, sa);
-    server.members.get(sa.state.householdId)!.add('userB');
-    const b = device();
-    const sb = await signIn(b, server, 'userB');
     await run(b, sb);
-
     // Both edit offline; B's edit is later.
     await updateEntry(eid, { vals: { [v.id]: 120 } }, a);
     await wait();
@@ -166,21 +263,95 @@ describe('sync engine', () => {
   });
 
   it('soft deletes sync like any change', async () => {
-    const server = new FakeServer();
-    const a = device();
-    const sa = await signIn(a, server, 'userA');
-    const rid = await saveRoutine({ name: 'Gå', days: [0], target: 1, times: null, paused: false }, today, undefined, a);
-    await run(a, sa);
-    server.members.get(sa.state.householdId)!.add('userB');
-    const b = device();
-    const sb = await signIn(b, server, 'userB');
-    await run(b, sb);
+    const { a, sa, b, sb, rid } = await sharedRoutineSetup('shared');
     expect((await b.routines.get(rid))?.deleted_at).toBeNull();
     await wait();
     await deleteRoutine(rid, a);
     await run(a, sa);
     await run(b, sb);
     expect((await b.routines.get(rid))?.deleted_at).toBeTruthy();
+  });
+
+  it('one check for everyone: either phone checks it off for both, as one row', async () => {
+    const { server, a, sa, b, sb, rid } = await sharedRoutineSetup('shared');
+    await setSlot(rid, '2026-12-11', 0, true, b);
+    await run(b, sb);
+    await run(a, sa);
+    expect(await doneOn(a, rid, '2026-12-11')).toBe(true);
+    // Both check the same slot before syncing: still one row.
+    await setSlot(rid, '2026-12-12', 0, true, a);
+    await wait();
+    await setSlot(rid, '2026-12-12', 0, true, b);
+    await run(a, sa);
+    await run(b, sb);
+    await run(a, sa);
+    expect(server.rows('habit_routine_checks').filter((r) => r.day === '2026-12-12')).toHaveLength(1);
+    expect(server.rows('habit_routine_checks').find((r) => r.day === '2026-12-12')?.id).toBe(await checkId(rid, '2026-12-12', 0));
+    // B unchecks; A sees it unchecked.
+    await wait();
+    await setSlot(rid, '2026-12-11', 0, false, b);
+    await run(b, sb);
+    await run(a, sa);
+    expect(await doneOn(a, rid, '2026-12-11')).toBe(false);
+  });
+
+  it('one check each: each person sees only their own checks', async () => {
+    const { server, a, sa, b, sb, rid } = await sharedRoutineSetup('each');
+    expect((await b.routines.get(rid))?.check_mode).toBe('each');
+    await setSlot(rid, '2026-12-11', 0, true, a);
+    await run(a, sa);
+    await run(b, sb);
+    expect(await doneOn(a, rid, '2026-12-11')).toBe(true);
+    expect(await doneOn(b, rid, '2026-12-11')).toBe(false);
+    await setSlot(rid, '2026-12-11', 0, true, b);
+    await run(b, sb);
+    await run(a, sa);
+    expect(server.rows('habit_routine_checks').map((r) => r.user_id).sort()).toEqual(['userA', 'userB']);
+    // A unchecks their own; B's stays.
+    await wait();
+    await setSlot(rid, '2026-12-11', 0, false, a);
+    await run(a, sa);
+    await run(b, sb);
+    expect(await doneOn(a, rid, '2026-12-11')).toBe(false);
+    expect(await doneOn(b, rid, '2026-12-11')).toBe(true);
+    // Switching back to one shared check: the newest change (A's uncheck) counts for both,
+    // and from then on one check is for everyone.
+    await wait();
+    await saveRoutine({ name: 'Medicin', days: everyDay, target: 1, times: null, paused: false, checkMode: 'shared' }, today, rid, a);
+    await run(a, sa);
+    await run(b, sb);
+    expect(await doneOn(a, rid, '2026-12-11')).toBe(false);
+    expect(await doneOn(b, rid, '2026-12-11')).toBe(false);
+    await setSlot(rid, '2026-12-11', 0, true, b);
+    await run(b, sb);
+    await run(a, sa);
+    expect(await doneOn(a, rid, '2026-12-11')).toBe(true);
+  });
+
+  it('when the owner stops sharing, or the other person leaves, it disappears from their phone', async () => {
+    const { a, sa, b, sb, tid, v } = await sharedTrackerSetup();
+    const eid = await addEntry(tid, new Date(2026, 11, 11, 7), { [v.id]: 100 }, null, b);
+    await run(b, sb);
+    const [share] = await sa.remote.shares('tracker', tid);
+    await sa.remote.unshare(share.id);
+    await run(b, sb);
+    expect(await b.trackers.count()).toBe(0);
+    expect(await b.variables.count()).toBe(0);
+    expect(await b.entries.count()).toBe(0);
+    // What B logged stays with A.
+    await run(a, sa);
+    expect(await a.entries.get(eid)).toBeTruthy();
+
+    // Shared again, then B leaves.
+    await sa.remote.share('tracker', tid, sa.state.householdId, FakeServer.email('userB'));
+    await run(b, sb);
+    expect(await b.trackers.count()).toBe(1);
+    expect(await b.entries.count()).toBe(1); // read from the start, since it is newly shared
+    const mine = (await loadState(b))!.shared![0];
+    await sb.remote.unshare(mine.id);
+    await run(b, sb);
+    expect(await b.trackers.count()).toBe(0);
+    expect(await a.trackers.count()).toBe(1);
   });
 
   it('offline: changes wait on the phone and go up when the network is back', async () => {
@@ -198,20 +369,13 @@ describe('sync engine', () => {
   });
 
   it('pages through many rows written at the same server time', async () => {
-    const server = new FakeServer();
-    const a = device();
-    const sa = await signIn(a, server, 'userA');
-    const tid = await saveTracker({ name: 'T', combine: false, variables: [] }, undefined, a);
-    const [v] = await a.variables.where('tracker_id').equals(tid).toArray();
+    const { a, sa, b, sb, tid, v } = await sharedTrackerSetup();
     const total = PULL_PAGE + 20;
     await a.entries.bulkAdd(Array.from({ length: total }, (_, i) => ({
-      id: newId(), tracker_id: tid, at: new Date(2026, 11, 1, 0, i).toISOString(), note: null, created_by: null, vals: { [v.id]: true as const },
+      id: newId(), tracker_id: tid, at: new Date(2026, 11, 1, 0, i).toISOString(), note: null, created_by: null, vals: { [v.id]: 1 },
       household_id: null, updated_at: new Date().toISOString(), deleted_at: null, dirty: 1 as const,
     })));
     await run(a, sa); // pushed in one batch of 500 + 20: two server times
-    server.members.get(sa.state.householdId)!.add('userB');
-    const b = device();
-    const sb = await signIn(b, server, 'userB');
     await run(b, sb);
     expect(await b.entries.count()).toBe(total);
   });
@@ -235,57 +399,35 @@ describe('sync engine', () => {
     expect(server.rows('habit_routines')[0].name).toBe('Efter');
   });
 
-  it('the same routine checked on two phones becomes one row', async () => {
-    const server = new FakeServer();
+  it('an older check row for the same slot loses to the newer one', async () => {
     const a = device();
-    const sa = await signIn(a, server, 'userA');
-    const rid = await saveRoutine({ name: 'Medicin', days: [0, 1, 2, 3, 4, 5, 6], target: 1, times: null, paused: false }, today, undefined, a);
-    await run(a, sa);
-    server.members.get(sa.state.householdId)!.add('userB');
-    const b = device();
-    const sb = await signIn(b, server, 'userB');
-    await run(b, sb);
-    await setSlot(rid, '2026-12-11', 0, true, a);
-    await wait();
-    await setSlot(rid, '2026-12-11', 0, true, b);
-    await run(a, sa);
-    await run(b, sb);
-    await run(a, sa);
-    expect(server.rows('habit_routine_checks')).toHaveLength(1);
-    expect(server.rows('habit_routine_checks')[0].id).toBe(await checkId(rid, '2026-12-11', 0));
-    expect(await a.routineChecks.count()).toBe(1);
-    expect(await b.routineChecks.count()).toBe(1);
-  });
-
-  it('an older duplicate check from before ids were derived is replaced by the newer one', async () => {
-    const server = new FakeServer();
-    const a = device();
-    const sa = await signIn(a, server, 'userA');
     const rid = await saveRoutine({ name: 'X', days: [0], target: 1, times: null, paused: false }, today, undefined, a);
     await a.routineChecks.add({ id: newId(), routine_id: rid, day: '2026-12-07', slot: 0, done: true, household_id: null, updated_at: '2026-12-07T08:00:00.000Z', deleted_at: null, dirty: 1 });
-    await run(a, sa);
-    server.members.get(sa.state.householdId)!.add('userB');
-    const b = device();
-    const sb = await signIn(b, server, 'userB');
-    await run(b, sb);
-    await b.routineChecks.where('routine_id').equals(rid).delete();
-    await b.routineChecks.add({ id: newId(), routine_id: rid, day: '2026-12-07', slot: 0, done: false, household_id: sb.state.householdId, updated_at: '2026-12-07T09:00:00.000Z', deleted_at: null, dirty: 1 });
-    await run(b, sb);
-    await run(a, sa);
-    const local = await a.routineChecks.where('routine_id').equals(rid).toArray();
-    expect(local).toHaveLength(1);
-    expect(local[0].done).toBe(false);
+    expect(await doneOn(a, rid, '2026-12-07')).toBe(true);
+    await setSlot(rid, '2026-12-07', 0, false, a);
+    expect(await doneOn(a, rid, '2026-12-07')).toBe(false);
   });
 
-  it("a user outside the household can't read or write it", async () => {
-    const server = new FakeServer();
-    const a = device();
-    const sa = await signIn(a, server, 'userA');
-    await saveRoutine({ name: 'Privat', days: [0], target: 1, times: null, paused: false }, today, undefined, a);
-    await run(a, sa);
+  it("a stranger can't read or write anything", async () => {
+    const { server, sa } = await sharedTrackerSetup();
     const stranger = server.remoteFor('userC');
-    expect(await stranger.pull('habit_routines', sa.state.householdId, null, 100)).toEqual([]);
+    for (const t of TABLES) expect(await stranger.pull(t.remote, sa.state.householdId, null, 100)).toEqual([]);
     await expect(stranger.upsert('habit_routines', [{ id: 'x', household_id: sa.state.householdId }])).rejects.toThrow('row-level security');
+    await expect(stranger.share('tracker', server.rows('habit_trackers')[0].id, sa.state.householdId, 'c@example.test')).rejects.toThrow('row-level security');
+  });
+
+  it('signing in with another account: what is in the old account leaves the phone, unsynced rows go to the new one', async () => {
+    const { server, b, sb, tid } = await sharedTrackerSetup();
+    const synced = await saveRoutine({ name: 'B synkad', days: [0], target: 1, times: null, paused: false }, today, undefined, b);
+    await run(b, sb);
+    const own = await saveRoutine({ name: 'B egen', days: [0], target: 1, times: null, paused: false }, today, undefined, b);
+    const sd = await signIn(b, server, 'userD');
+    await run(b, sd);
+    expect(await b.trackers.get(tid)).toBeUndefined();
+    expect(await b.routines.get(synced)).toBeUndefined();
+    expect(server.rows('habit_routines').find((r) => r.id === synced)?.household_id).toBe(sb.state.householdId);
+    expect((await b.routines.get(own))?.household_id).toBe(sd.state.householdId);
+    expect(server.rows('habit_routines').find((r) => r.id === own)?.household_id).toBe(sd.state.householdId);
   });
 
   it('is off unless all three build variables are set', () => {

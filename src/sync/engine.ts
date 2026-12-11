@@ -1,17 +1,25 @@
 // Sync engine (BUILD_BRIEF §6). The UI only ever reads and writes Dexie; this
 // pushes rows marked dirty to the server and pulls rows other devices changed,
 // merging by last-write-wins on updated_at. Soft deletes are ordinary updates.
+//
+// Each user has one own household. Routines and trackers can also be shared
+// one at a time: the person invited gets the item (read-only) and can add
+// checks and entries in it. Rows keep the household of the item they belong to.
 
 import type { HabitDB } from '../db';
-import type { Cursor, Remote, RemoteTable, Row } from './remote';
+import { loadAccount, saveAccount } from '../data/account';
+import type { Access, Cursor, Remote, RemoteTable, Row, SharedIn } from './remote';
 
 type LocalTable = 'routines' | 'routineChecks' | 'trackers' | 'variables' | 'entries';
+
+/** Tables someone an item is shared with may write to. Routines, trackers and variables are the owner's. */
+const SHARED_WRITABLE: ReadonlySet<LocalTable> = new Set(['routineChecks', 'entries']);
 
 /** Parents before children, so foreign keys hold on the server. */
 export const TABLES: { local: LocalTable; remote: RemoteTable; columns: string[]; timestamps: string[] }[] = [
   {
     local: 'routines', remote: 'habit_routines',
-    columns: ['id', 'household_id', 'name', 'days', 'target', 'times', 'time_overrides', 'pauses', 'sort', 'created_at', 'updated_at', 'deleted_at'],
+    columns: ['id', 'household_id', 'name', 'days', 'target', 'times', 'time_overrides', 'pauses', 'sort', 'created_at', 'check_mode', 'updated_at', 'deleted_at'],
     timestamps: ['created_at', 'updated_at', 'deleted_at'],
   },
   {
@@ -26,7 +34,7 @@ export const TABLES: { local: LocalTable; remote: RemoteTable; columns: string[]
   },
   {
     local: 'routineChecks', remote: 'habit_routine_checks',
-    columns: ['id', 'household_id', 'routine_id', 'day', 'slot', 'done', 'updated_at', 'deleted_at'],
+    columns: ['id', 'household_id', 'routine_id', 'day', 'slot', 'done', 'user_id', 'updated_at', 'deleted_at'],
     timestamps: ['updated_at', 'deleted_at'],
   },
   {
@@ -51,8 +59,14 @@ const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 
 export interface SyncState {
   userId: string;
+  /** The user's own household. */
   householdId: string;
-  cursors: Partial<Record<RemoteTable, Cursor>>;
+  /** Pull position per household and table, keyed `${householdId}|${table}`. */
+  cursors: Record<string, Cursor>;
+  /** Per shared-in household, the items shared from it the last time (to notice new ones). */
+  sharedKeys?: Record<string, string>;
+  /** What others share with you, as of the last sync. */
+  shared?: SharedIn[];
   lastSyncedAt: string | null;
 }
 
@@ -76,6 +90,7 @@ export function toRemote(table: (typeof TABLES)[number], row: Record<string, unk
   for (const c of table.columns) out[c] = row[c] ?? null;
   if (table.local === 'routines' && out.time_overrides === null) out.time_overrides = [];
   if (table.local === 'routines' && out.pauses === null) out.pauses = [];
+  if (table.local === 'routines' && out.check_mode === null) out.check_mode = 'shared';
   if (table.local === 'entries' && out.vals === null) out.vals = {};
   return out as Row;
 }
@@ -86,45 +101,109 @@ export function fromRemote(table: (typeof TABLES)[number], row: Row): Record<str
   for (const c of table.timestamps) out[c] = normTime(out[c]);
   if (table.local === 'routineChecks') out.day = String(out.day).slice(0, 10);
   if (table.local === 'routines' && out.created_at === null) delete out.created_at;
+  if (table.local === 'routineChecks' && out.user_id === null) delete out.user_id;
   out.dirty = 0;
   return out;
 }
 
 /**
- * First sign-in on this device: find the user's household (joining any they
- * are invited to) or create one, and remember it.
+ * Sign-in on this device: accept shares, find the user's own household or
+ * create one, and remember it.
  */
 export async function ensureHousehold(d: HabitDB, remote: Remote, userId: string, newId: () => string): Promise<SyncState> {
   const prev = await loadState(d);
-  const households = await remote.myHouseholds();
-  let householdId: string;
-  if (prev && prev.userId === userId && households.includes(prev.householdId)) {
+  const access = await remote.access();
+  if (prev && prev.userId === userId && access.households.includes(prev.householdId)) {
+    // Phones signed in before the account was stored.
+    if (!(await loadAccount(d))) await saveAccount(d, { userId, householdId: prev.householdId });
     return prev;
-  } else if (households.length) {
-    householdId = households[0];
-  } else {
-    householdId = newId();
-    await remote.createHousehold(householdId);
   }
-  const state: SyncState = { userId, householdId, cursors: {}, lastSyncedAt: null };
+  const householdId = access.households[0] ?? newId();
+  if (!access.households.length) await remote.createHousehold(householdId);
+
+  const before = (await loadAccount(d)) ?? (prev ? { userId: prev.userId, householdId: prev.householdId } : null);
+  if (before && before.userId !== userId) await leaveAccount(d);
+  await saveAccount(d, { userId, householdId });
+  const state: SyncState = { userId, householdId, cursors: {}, sharedKeys: {}, lastSyncedAt: null };
   await saveState(d, state);
   return state;
 }
 
-/** Rows made before signing in (or on another household) join this household and are marked for upload. */
-async function claimLocalRows(d: HabitDB, householdId: string): Promise<void> {
+/**
+ * Another account signs in on this phone. What is already in the previous
+ * account (or shared with it) stays there and leaves this phone; rows that were
+ * never uploaded are kept and go to the new account. (Rows can't move between
+ * accounts on the server: their ids are taken.)
+ */
+async function leaveAccount(d: HabitDB): Promise<void> {
   for (const t of TABLES) {
     const table = d.table(t.local);
     await d.transaction('rw', table, async () => {
-      await table.filter((r: { household_id: string | null }) => r.household_id !== householdId).modify({ household_id: householdId, dirty: 1 });
+      await table.filter((r: { household_id: string | null }) => r.household_id !== null).delete();
     });
   }
 }
 
-async function push(d: HabitDB, remote: Remote): Promise<number> {
+/**
+ * Rows made before signing in, or not yet uploaded, get a household: items your
+ * own, checks and entries the household of their routine or tracker. Your own
+ * checks and entries are marked as yours.
+ */
+async function claimLocalRows(d: HabitDB, state: SyncState): Promise<void> {
+  const own = state.householdId;
+  const parentHousehold = async (table: 'routines' | 'trackers', id: string) => (await d.table(table).get(id))?.household_id ?? own;
+  await d.transaction('rw', [d.routines, d.trackers, d.variables, d.routineChecks, d.entries], async () => {
+    await d.routines.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
+    await d.trackers.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
+    for (const v of await d.variables.filter((r) => r.household_id === null).toArray()) {
+      await d.variables.update(v.id, { household_id: await parentHousehold('trackers', v.tracker_id), dirty: 1 });
+    }
+    for (const c of await d.routineChecks.filter((r) => r.household_id === null).toArray()) {
+      await d.routineChecks.update(c.id, { household_id: await parentHousehold('routines', c.routine_id), user_id: c.user_id ?? state.userId, dirty: 1 });
+    }
+    for (const e of await d.entries.filter((r) => r.household_id === null).toArray()) {
+      await d.entries.update(e.id, { household_id: await parentHousehold('trackers', e.tracker_id), created_by: e.created_by ?? state.userId, dirty: 1 });
+    }
+  });
+}
+
+/**
+ * Drop shared-in items that are no longer shared with you (the owner removed
+ * the share, or you left), with their checks, variables and entries.
+ */
+async function dropUnshared(d: HabitDB, state: SyncState, access: Access): Promise<number> {
+  const own = new Set(access.households.length ? access.households : [state.householdId]);
+  const routines = new Set(access.shared.map((s) => s.routine_id).filter(Boolean));
+  const trackers = new Set(access.shared.map((s) => s.tracker_id).filter(Boolean));
+  const foreign = (r: { household_id: string | null }) => r.household_id !== null && !own.has(r.household_id);
+  let dropped = 0;
+  await d.transaction('rw', [d.routines, d.trackers, d.variables, d.routineChecks, d.entries], async () => {
+    const goneR = (await d.routines.filter((r) => foreign(r) && !routines.has(r.id)).primaryKeys()) as string[];
+    const goneT = (await d.trackers.filter((r) => foreign(r) && !trackers.has(r.id)).primaryKeys()) as string[];
+    dropped = goneR.length + goneT.length;
+    if (goneR.length) {
+      await d.routineChecks.where('routine_id').anyOf(goneR).delete();
+      await d.routines.bulkDelete(goneR);
+    }
+    if (goneT.length) {
+      await d.variables.where('tracker_id').anyOf(goneT).delete();
+      await d.entries.where('tracker_id').anyOf(goneT).delete();
+      await d.trackers.bulkDelete(goneT);
+    }
+  });
+  return dropped;
+}
+
+async function push(d: HabitDB, remote: Remote, state: SyncState): Promise<number> {
   let sent = 0;
   for (const t of TABLES) {
     const table = d.table(t.local);
+    // Changes you can't make on someone else's item (e.g. reordering it) stay on this phone.
+    if (!SHARED_WRITABLE.has(t.local)) {
+      await d.transaction('rw', table, async () => {
+        await table.where('dirty').equals(1).filter((r: { household_id: string | null }) => r.household_id !== state.householdId).modify({ dirty: 0 });
+      });
+    }
     for (;;) {
       const batch = (await table.where('dirty').equals(1).limit(PUSH_BATCH).toArray()) as Record<string, unknown>[];
       if (!batch.length) break;
@@ -153,29 +232,19 @@ export async function mergeRow(d: HabitDB, t: (typeof TABLES)[number], incoming:
     // Already have exactly this version.
     if (!local.dirty && local.updated_at === incoming.updated_at) return false;
   }
-  if (t.local === 'routineChecks') {
-    // The same routine, day and slot checked on two devices before they synced:
-    // keep the newer row (the local unique index allows only one).
-    const other = (await d.routineChecks.where('[routine_id+day+slot]').equals([incoming.routine_id as string, incoming.day as string, incoming.slot as number]).first()) as
-      | Record<string, unknown>
-      | undefined;
-    if (other && other.id !== incoming.id) {
-      if (String(other.updated_at) > String(incoming.updated_at)) return false;
-      await d.routineChecks.delete(other.id as string);
-    }
-  }
   await table.put(incoming);
   return true;
 }
 
-async function pull(d: HabitDB, remote: Remote, state: SyncState): Promise<number> {
+async function pullHousehold(d: HabitDB, remote: Remote, state: SyncState, householdId: string): Promise<number> {
   let changed = 0;
   for (const t of TABLES) {
-    const saved = state.cursors[t.remote];
+    const key = `${householdId}|${t.remote}`;
+    const saved = state.cursors[key];
     let after: Cursor | null = saved ? { ts: new Date(new Date(saved.ts).getTime() - PULL_OVERLAP_MS).toISOString(), id: NIL_UUID } : null;
     let last = saved ?? null;
     for (;;) {
-      const rows = await remote.pull(t.remote, state.householdId, after, PULL_PAGE);
+      const rows = await remote.pull(t.remote, householdId, after, PULL_PAGE);
       await d.transaction('rw', d.table(t.local), async () => {
         for (const r of rows) if (await mergeRow(d, t, fromRemote(t, r))) changed++;
       });
@@ -186,8 +255,35 @@ async function pull(d: HabitDB, remote: Remote, state: SyncState): Promise<numbe
       }
       if (rows.length < PULL_PAGE) break;
     }
-    if (last) state.cursors[t.remote] = last;
+    if (last) state.cursors[key] = last;
   }
+  return changed;
+}
+
+async function pull(d: HabitDB, remote: Remote, state: SyncState, access: Access): Promise<number> {
+  let changed = await pullHousehold(d, remote, state, state.householdId);
+  const sharedKeys: Record<string, string> = {};
+  const byHousehold = new Map<string, string[]>();
+  for (const s of access.shared) {
+    if (s.household_id === state.householdId) continue;
+    const ids = byHousehold.get(s.household_id) ?? [];
+    ids.push(String(s.routine_id ?? s.tracker_id));
+    byHousehold.set(s.household_id, ids);
+  }
+  for (const [hid, ids] of byHousehold) {
+    const key = ids.sort().join(',');
+    // Something new was shared from this household: read it from the start,
+    // since rows older than the cursor weren't visible before.
+    if (state.sharedKeys?.[hid] !== key) for (const t of TABLES) delete state.cursors[`${hid}|${t.remote}`];
+    sharedKeys[hid] = key;
+    changed += await pullHousehold(d, remote, state, hid);
+  }
+  // Forget cursors of households nothing is shared from any more (and the old single-household format).
+  for (const k of Object.keys(state.cursors)) {
+    const hid = k.split('|')[0];
+    if (hid !== state.householdId && !byHousehold.has(hid)) delete state.cursors[k];
+  }
+  state.sharedKeys = sharedKeys;
   return changed;
 }
 
@@ -196,12 +292,14 @@ export interface SyncResult {
   pulled: number;
 }
 
-/** One full round: claim local rows, push, pull. */
+/** One full round: see what is shared, claim local rows, push, pull. */
 export async function syncOnce(d: HabitDB, remote: Remote, state: SyncState, now = new Date()): Promise<SyncResult> {
-  await claimLocalRows(d, state.householdId);
-  const pushed = await push(d, remote);
-  const pulled = await pull(d, remote, state);
-  const next: SyncState = { ...state, lastSyncedAt: now.toISOString() };
+  const access = await remote.access();
+  await dropUnshared(d, state, access);
+  await claimLocalRows(d, state);
+  const pushed = await push(d, remote, state);
+  const pulled = await pull(d, remote, state, access);
+  const next: SyncState = { ...state, shared: access.shared, lastSyncedAt: now.toISOString() };
   await saveState(d, next);
   return { pushed, pulled };
 }
@@ -213,7 +311,7 @@ export async function dirtyCount(d: HabitDB): Promise<number> {
   return n;
 }
 
-/** Signing out: forget the household and cursors; the data stays on the phone. */
+/** Signing out: forget the cursors; the data stays on the phone (and the account, so it still knows what is yours). */
 export async function forgetSync(d: HabitDB): Promise<void> {
   await d.meta.delete(SYNC_KEY);
 }

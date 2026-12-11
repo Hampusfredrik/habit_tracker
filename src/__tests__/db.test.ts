@@ -17,13 +17,12 @@ describe('database', () => {
     expect(await db.entries.count()).toBe(0);
   });
 
-  it('enforces one check per routine, day and slot', async () => {
+  it('allows one check per person for the same routine, day and slot (shared routines)', async () => {
     db = new HabitDB('test-unique');
     const base = { household_id: null, updated_at: '2026-12-08T10:00:00Z', deleted_at: null, done: true };
-    await db.routineChecks.add({ ...base, id: 'a', routine_id: 'r1', day: '2026-12-08', slot: 0 });
-    await expect(db.routineChecks.add({ ...base, id: 'b', routine_id: 'r1', day: '2026-12-08', slot: 0 })).rejects.toThrow();
-    await db.routineChecks.add({ ...base, id: 'c', routine_id: 'r1', day: '2026-12-08', slot: 1 });
-    expect(await db.routineChecks.count()).toBe(2);
+    await db.routineChecks.add({ ...base, id: 'a', routine_id: 'r1', day: '2026-12-08', slot: 0, user_id: 'u1' });
+    await db.routineChecks.add({ ...base, id: 'b', routine_id: 'r1', day: '2026-12-08', slot: 0, user_id: 'u2' });
+    expect(await db.routineChecks.where('[routine_id+day+slot]').equals(['r1', '2026-12-08', 0]).count()).toBe(2);
   });
 });
 

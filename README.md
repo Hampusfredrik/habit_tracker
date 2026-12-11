@@ -1,6 +1,6 @@
 # Vanor – habit and behaviour tracker
 
-A small, local-first web app (PWA) for iPhone: **routines** you plan and check off, and **trackers** that log things whenever they happen (e.g. diaper changes or feedings). The UI is in Swedish. Data is stored on the device in IndexedDB; when you sign in, it syncs through Supabase and can be shared with a partner.
+A small, local-first web app (PWA) for iPhone: **routines** you plan and check off, and **trackers** that log things whenever they happen (e.g. diaper changes or feedings). The UI is in Swedish. Data is stored on the device in IndexedDB; when you sign in, it syncs through Supabase, and single routines and trackers can be shared with someone else.
 
 - Build plan and spec: [`BUILD_BRIEF.md`](BUILD_BRIEF.md)
 - Design mock-up (reference only, does not run on its own): [`design/habit-tracker-design.html`](design/habit-tracker-design.html)
@@ -37,10 +37,10 @@ The app is served under `/habit_tracker/` (`base` in `vite.config.ts`). If the r
 
 ## Supabase sync
 
-Sync uses the existing Supabase project **Mindmap claude** (shared with another app; see `CLAUDE.md`). Everything this app creates there starts with `habit_`, and every table has row-level security: a signed-in user can only read and write rows of a household they belong to. The schema is in [`supabase/migrations/`](supabase/migrations/).
+Sync uses the existing Supabase project **Mindmap claude** (shared with another app; see `CLAUDE.md`). Everything this app creates there starts with `habit_`, and every table has row-level security: a signed-in user can read and write their own household's rows, and only read the routines and trackers shared with them, plus add checks and entries in them. The schema is in [`supabase/migrations/`](supabase/migrations/).
 
 - **Sign-in:** email + password (Inställningar → Synk). The project is invite-only, so a new person's account is created in the Supabase dashboard (Authentication → Users → Add user) first.
-- **Sharing:** under Inställningar, invite the partner's email. They join the household the next time they sign in.
+- **Sharing:** one routine or tracker at a time. Open it, and under **Dela** enter the other person's email. They see it the next time they sign in, and can check it off or log in it, but only you can change or delete it. For a routine you choose **Avbockning**: *Gemensam* (one check for everyone) or *Var för sig* (each person has their own checks). They can leave a share, and you can stop sharing, at any time.
 - **How it works:** the app stays local-first. Changed rows are pushed, then everything changed on the server is pulled; the newest `updated_at` wins. Signing out keeps the data on the device.
 
 Sync turns on only when all three of these are set at build time. Production builds read them from the committed [`.env.production`](.env.production); for local testing, put them in a git-ignored `.env.local`:

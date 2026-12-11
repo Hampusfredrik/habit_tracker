@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Routine } from '../db';
 import { sv } from '../i18n/sv';
+import { SharedTag } from './SharedInSheet';
 import { dayKey, isSameDay } from '../lib/dates';
 import { byFirstTime, isDone, isPausedOn, planned, scheduleLabel, slotsOf, streak, timesFor } from '../lib/routines';
 import { setSlot } from '../data/routines';
@@ -84,7 +85,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
                         <span className="box small on"><CheckIcon size={16} color="var(--on-accent)" /></span>
                       </button>
                       <button type="button" className="row-open finished" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
-                        <span className="row-name struck">{r.name}</span>
+                        <span className="row-name struck">{r.name}</span><SharedTag item={r} />
                         {n > 0 && <span className="streak on">{sv.routines.streak(n)}</span>}
                       </button>
                     </div>
@@ -102,7 +103,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
           <h2 className="h2">{sv.routines.notPlanned}</h2>
           {others.map((r) => (
             <button type="button" key={r.id} className="other-row" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
-              <span className="other-name">{r.name}</span>
+              <span className="other-name">{r.name}<SharedTag item={r} /></span>
               <span className="other-sched">{isPausedOn(r, day) ? sv.routines.paused : scheduleLabel(r.days)}</span>
             </button>
           ))}
@@ -163,7 +164,7 @@ function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit }: Row
         </button>
         <button type="button" className="row-open" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
           <span className="row-text">
-            <span className="row-name">{r.name}</span>
+            <span className="row-name">{r.name}<SharedTag item={r} /></span>
             <span className="row-sub">
               {!multi && times && (
                 <>

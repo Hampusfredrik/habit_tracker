@@ -32,7 +32,11 @@ export interface Routine extends SyncFields {
   sort: number;
   /** When the routine was made (ISO). Missing on routines made before Phase 4. */
   created_at?: string;
+  /** When shared: one check for everyone ('shared', the default) or one each ('each'). */
+  check_mode?: CheckMode;
 }
+
+export type CheckMode = 'shared' | 'each';
 
 export interface RoutineCheck extends SyncFields {
   id: string;
@@ -40,6 +44,8 @@ export interface RoutineCheck extends SyncFields {
   day: string; // YYYY-MM-DD
   slot: number;
   done: boolean;
+  /** Who made the check (set once signed in). Missing on checks made before sharing existed. */
+  user_id?: string | null;
 }
 
 export interface Tracker extends SyncFields {
@@ -94,6 +100,11 @@ export class HabitDB extends Dexie {
       variables: 'id, tracker_id, dirty',
       entries: 'id, tracker_id, at, [tracker_id+at], dirty',
       meta: 'key',
+    });
+    // Sharing: with one check each, a slot can have one row per person, so
+    // routine + day + slot is no longer unique.
+    this.version(2).stores({
+      routineChecks: 'id, routine_id, day, [routine_id+day+slot], dirty',
     });
   }
 }

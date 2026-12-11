@@ -334,3 +334,6 @@ button{cursor:pointer}
 .invite-row{display:flex;gap:8px}
 .invite-row .input{flex:1;min-width:0}
 .invite-row .btn-primary{flex:none;padding:0 18px;min-height:52px}
+.share-box{padding:14px;gap:12px}
+.share-box .member-list{margin:0}
+.shared-tag{font-size:12px;font-weight:600;color:var(--ink2)}

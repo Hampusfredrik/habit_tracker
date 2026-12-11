@@ -1,11 +1,12 @@
 import { useEffect, useId, useState } from 'react';
-import type { Routine, TimeOverride } from '../db';
+import type { CheckMode, Routine, TimeOverride } from '../db';
 import { sv } from '../i18n/sv';
 import { WEEKDAY_LETTERS } from '../lib/dates';
 import { isPausedNow, ordinal, resizeTimes } from '../lib/routines';
 import { deleteRoutine, saveRoutine, type RoutineDraft } from '../data/routines';
 import { MinusIcon, SmallPlusIcon } from './Icons';
 import { KindPicker, type Kind } from './KindPicker';
+import { ShareSection } from './ShareSection';
 
 type Draft = RoutineDraft & { timeOn: boolean; timeList: string[]; overrides: TimeOverride[] };
 
@@ -46,6 +47,7 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
   const [d, setD] = useState<Draft>(() => ({ ...draftFrom(routine), ...(routine ? {} : { name: initialName }) }));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<CheckMode>(routine?.check_mode ?? 'shared');
   const editing = !!routine;
   const valid = d.name.trim().length > 0 && d.days.length > 0;
 
@@ -69,6 +71,7 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
     try {
       const draft: RoutineDraft = {
         name: d.name, days: d.days, target: d.target, times: d.timeOn ? d.timeList : null, overrides: d.overrides, paused: d.paused,
+        checkMode: editing ? mode : undefined,
       };
       const id = await saveRoutine(draft, today, routine?.id);
       onSaved?.(id, !editing);
@@ -222,6 +225,8 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
             </div>
           </div>
         )}
+
+        {routine && <ShareSection kind="routine" itemId={routine.id} mode={mode} onMode={setMode} />}
 
         <button type="button" className="btn-primary" disabled={!valid || busy} onClick={save}>
           {editing ? sv.sheet.saveChanges : sv.sheet.addRoutine}
