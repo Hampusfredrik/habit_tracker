@@ -161,6 +161,8 @@ entry          id, tracker_id, at timestamptz, note text, created_by uuid,
 
 ## 7. Supabase
 
+> **Changed by the owner (Phase 5):** sync is switched **on**. Instead of its own project, the app uses the existing project *Mindmap claude* with `habit_`-prefixed objects (see `CLAUDE.md`). Sign-in is email + password. The URL and publishable key are in the committed `.env.production`, because the GitHub Actions variables API isn't reachable from the cloud session. The text below is the original plan.
+
 ### 7.1 Built in, switched off
 The owner's free Supabase plan allows only **2 active projects, and both are in use**. Free projects also **pause after a week of inactivity**. So the backend is built **but stays off** until the owner turns it on:
 

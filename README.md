@@ -1,6 +1,6 @@
 # Vanor – habit and behaviour tracker
 
-A small, local-first web app (PWA) for iPhone: **routines** you plan and check off, and **trackers** that log things whenever they happen (e.g. diaper changes or feedings). The UI is in Swedish. Data is stored on the device in IndexedDB; optional Supabase sync is planned but switched off.
+A small, local-first web app (PWA) for iPhone: **routines** you plan and check off, and **trackers** that log things whenever they happen (e.g. diaper changes or feedings). The UI is in Swedish. Data is stored on the device in IndexedDB; when you sign in, it syncs through Supabase and can be shared with a partner.
 
 - Build plan and spec: [`BUILD_BRIEF.md`](BUILD_BRIEF.md)
 - Design mock-up (reference only, does not run on its own): [`design/habit-tracker-design.html`](design/habit-tracker-design.html)
@@ -35,9 +35,15 @@ Every push to `main` runs `.github/workflows/deploy.yml`: `npm ci`, `npm test`, 
 
 The app is served under `/habit_tracker/` (`base` in `vite.config.ts`). If the repository is renamed, update `BASE` there.
 
-## Supabase (not enabled yet)
+## Supabase sync
 
-Sync will only turn on when all three of these are set at build time (locally in a git-ignored `.env.local`, on GitHub as repository **Variables**):
+Sync uses the existing Supabase project **Mindmap claude** (shared with another app; see `CLAUDE.md`). Everything this app creates there starts with `habit_`, and every table has row-level security: a signed-in user can only read and write rows of a household they belong to. The schema is in [`supabase/migrations/`](supabase/migrations/).
+
+- **Sign-in:** email + password (Inställningar → Synk). The project is invite-only, so a new person's account is created in the Supabase dashboard (Authentication → Users → Add user) first.
+- **Sharing:** under Inställningar, invite the partner's email. They join the household the next time they sign in.
+- **How it works:** the app stays local-first. Changed rows are pushed, then everything changed on the server is pulled; the newest `updated_at` wins. Signing out keeps the data on the device.
+
+Sync turns on only when all three of these are set at build time. Production builds read them from the committed [`.env.production`](.env.production); for local testing, put them in a git-ignored `.env.local`:
 
 ```
 VITE_SUPABASE_URL=...
@@ -45,7 +51,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 VITE_SYNC_ENABLED=true
 ```
 
-Only the publishable key belongs in the client. Never commit a secret or service-role key.
+The URL and publishable key are public by design. Never commit a secret or service-role key.
 
 ## Project layout
 
