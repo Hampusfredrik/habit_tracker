@@ -226,7 +226,7 @@ function OthersLine({ r, people, done, selected }: { r: Routine; people: Person[
         const name = displayName(p.email);
         return (
           <span key={p.userId} className={'other' + (n >= r.target ? ' on' : '')}>
-            {n >= r.target ? <CheckIcon size={12} /> : null}
+            <span className={'dot' + (n >= r.target ? ' done' : '')} aria-hidden="true" />
             {n >= r.target ? sv.routines.otherDone(name) : n > 0 ? sv.routines.otherPartly(name, n, r.target) : sv.routines.otherNotYet(name)}
           </span>
         );

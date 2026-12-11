@@ -1,7 +1,7 @@
 /* Theme variables copied from design/habit-tracker-design.html (.ht-light / .ht-dark). */
 /* --on-accent: text on accent fills. White on #3B82F6 is 3.68:1, below WCAG 4.5:1, so dark mode uses dark text. */
-.ht-light{--bg:#F6F7F9;--card:#FFFFFF;--ink:#111827;--ink2:#374151;--muted:#4B5563;--muted2:#6B7280;--line:#E5E7EB;--line2:#D1D5DB;--line3:#9CA3AF;--fill:#F3F4F6;--field:#F9FAFB;--empty:#EEF0F3;--soff:#C4C9D1;--nav:rgba(255,255,255,0.96);--dangerbg:#FEE2E2;--danger:#B91C1C;--accent:#2563EB;--on-accent:#FFFFFF;color-scheme:light}
-.ht-dark{--bg:#0E1014;--card:#1A1D23;--ink:#F3F4F6;--ink2:#D1D5DB;--muted:#A3A9B5;--muted2:#8E96A4;--line:#2C313A;--line2:#3B414C;--line3:#7A8290;--fill:#262A32;--field:#20242B;--empty:#23272E;--soff:#4B5563;--nav:rgba(26,29,35,0.96);--dangerbg:#3A1E1E;--danger:#F87171;--accent:#3B82F6;--on-accent:#0E1014;color-scheme:dark}
+.ht-light{--ok:#16A34A;--bg:#F6F7F9;--card:#FFFFFF;--ink:#111827;--ink2:#374151;--muted:#4B5563;--muted2:#6B7280;--line:#E5E7EB;--line2:#D1D5DB;--line3:#9CA3AF;--fill:#F3F4F6;--field:#F9FAFB;--empty:#EEF0F3;--soff:#C4C9D1;--nav:rgba(255,255,255,0.96);--dangerbg:#FEE2E2;--danger:#B91C1C;--accent:#2563EB;--on-accent:#FFFFFF;color-scheme:light}
+.ht-dark{--ok:#4ADE80;--bg:#0E1014;--card:#1A1D23;--ink:#F3F4F6;--ink2:#D1D5DB;--muted:#A3A9B5;--muted2:#8E96A4;--line:#2C313A;--line2:#3B414C;--line3:#7A8290;--fill:#262A32;--field:#20242B;--empty:#23272E;--soff:#4B5563;--nav:rgba(26,29,35,0.96);--dangerbg:#3A1E1E;--danger:#F87171;--accent:#3B82F6;--on-accent:#0E1014;color-scheme:dark}
 
 *,*::before,*::after{box-sizing:border-box}
 html,body,#root{height:100%;margin:0}
@@ -341,3 +341,8 @@ button{cursor:pointer}
 .row-others{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:12px;font-weight:600;color:var(--muted)}
 .row-others .other{display:inline-flex;align-items:center;gap:4px}
 .row-others .other.on{color:var(--accent)}
+.reminder-opts{display:flex;flex-direction:column;gap:10px;padding:0 16px 14px}
+.reminder-opts .time-grid{padding:0}
+/* Others in a routine with one check each: green dot = done today, red = not yet. */
+.row-others .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--danger)}
+.row-others .dot.done{background:var(--ok)}
