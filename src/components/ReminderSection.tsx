@@ -131,6 +131,7 @@ export function ReminderSection({ routineId, times, multi, pending = null, onPen
           {(!atRoutine || !timed) && (
             <>
               {!timed && !atRoutine && <span className="hint">{sv.reminder.noTimes}</span>}
+              {timed && multi && !atRoutine && <span className="hint">{sv.reminder.customOnce(customTime)}</span>}
               <div className="time-grid">
                 <div className="time-field">
                   <label htmlFor={`${ids}-at`} className="hint strong">{sv.reminder.time}</label>

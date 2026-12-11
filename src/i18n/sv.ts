@@ -386,6 +386,7 @@ export const sv = {
     atRoutineTime: 'Vid rutinens tid',
     atRoutineTimes: 'Vid rutinens tider',
     custom: 'Egen tid',
+    customOnce: (time: string) => `Bara en notis om dagen, kl. ${time}. Välj Vid rutinens tider för en notis vid varje tid.`,
     atRoutineTimeHint: 'Notisen kommer på rutinens tid.',
     atRoutineTimesHint: 'En notis för varje tid, om den gången inte är avbockad.',
     noTimes: 'Rutinen har ingen tid. Ange en tid för rutinen, eller välj en tid för notisen här.',
