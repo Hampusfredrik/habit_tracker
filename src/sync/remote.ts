@@ -46,4 +46,6 @@ export interface Remote {
   share(kind: ShareKind, itemId: string, householdId: string, email: string): Promise<void>;
   /** Withdraw a share (owner) or leave it (the person it was shared with). */
   unshare(id: string): Promise<void>;
+  /** Send feedback from Settings. Only readable in the Supabase dashboard. */
+  sendFeedback(message: string, appVersion: string): Promise<void>;
 }

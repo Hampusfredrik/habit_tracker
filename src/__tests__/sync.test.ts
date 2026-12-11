@@ -115,6 +115,7 @@ class FakeServer {
       async unshare(id) {
         s.shareRows = s.shareRows.filter((x) => !(x.id === id && (member(x.household_id) || x.user_id === userId)));
       },
+      async sendFeedback() {},
     };
   }
 

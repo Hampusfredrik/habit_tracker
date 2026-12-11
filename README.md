@@ -41,6 +41,7 @@ Sync uses the existing Supabase project **Mindmap claude** (shared with another 
 
 - **Sign-in:** email + password (Inställningar → Synk). The project is invite-only, so a new person's account is created in the Supabase dashboard (Authentication → Users → Add user) first.
 - **Sharing:** one routine or tracker at a time. Open it, and under **Dela** enter the other person's email. They see it the next time they sign in, and can check it off or log in it, but only you can change or delete it. For a routine you choose **Avbockning**: *Gemensam* (one check for everyone) or *Var för sig* (each person has their own checks). They can leave a share, and you can stop sharing, at any time.
+- **Feedback:** Inställningar → Feedback saves to the `habit_feedback` table (signed-in users only). It can't be read back through the app or the API; read it in the Supabase dashboard under Table Editor.
 - **How it works:** the app stays local-first. Changed rows are pushed, then everything changed on the server is pulled; the newest `updated_at` wins. Signing out keeps the data on the device.
 
 Sync turns on only when all three of these are set at build time. Production builds read them from the committed [`.env.production`](.env.production); for local testing, put them in a git-ignored `.env.local`:

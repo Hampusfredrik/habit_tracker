@@ -10,6 +10,8 @@ const BASE = '/habit_tracker/';
 
 export default defineConfig({
   base: BASE,
+  // Sent with feedback, so it's clear which version it is about.
+  define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? 'dev') },
   plugins: [
     react(),
     // PWA manifest + Workbox service worker.

@@ -70,6 +70,16 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
       const { error } = await sb.from('habit_shares').delete().eq('id', id);
       fail(error);
     },
+    async sendFeedback(message: string, appVersion: string) {
+      const { data: u } = await sb.auth.getUser();
+      // No .select(): the table can't be read back, only written.
+      const { error } = await sb.from('habit_feedback').insert({
+        message: message.trim(),
+        email: u.user?.email?.toLowerCase() ?? null,
+        app_version: appVersion.slice(0, 40),
+      });
+      fail(error);
+    },
   };
 }
 

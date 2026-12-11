@@ -206,3 +206,19 @@ export async function unshare(shareId: string, leaving = false): Promise<boolean
 export function useSharedIn(): SharedIn[] {
   return useLiveQuery(async () => (await loadState(db))?.shared ?? [], []) ?? [];
 }
+
+// ---- Feedback ---------------------------------------------------------------
+
+export const FEEDBACK_MAX = 4000;
+
+/** Send feedback written in Settings. Needs sign-in and a connection. */
+export async function sendFeedback(message: string): Promise<'ok' | 'offline' | 'failed'> {
+  const text = message.trim().slice(0, FEEDBACK_MAX);
+  if (!remote || !userId || !text) return 'failed';
+  try {
+    await remote.sendFeedback(text, __APP_VERSION__);
+    return 'ok';
+  } catch (err) {
+    return isOffline(err) ? 'offline' : 'failed';
+  }
+}

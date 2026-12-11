@@ -1,6 +1,7 @@
 import { useId, useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AccountSection } from './AccountSection';
+import { FeedbackSection } from './FeedbackSection';
 import { sv } from '../i18n/sv';
 import type { ThemePref } from '../lib/theme';
 import { dayKey, formatTime } from '../lib/dates';
@@ -140,6 +141,11 @@ export function SettingsScreen({ theme, onTheme, persisted }: Props) {
       <section className="section">
         <h2 className="h2">{sv.settings.sync}</h2>
         <AccountSection />
+      </section>
+
+      <section className="section">
+        <h2 className="h2">{sv.settings.feedback}</h2>
+        <FeedbackSection />
       </section>
     </>
   );
