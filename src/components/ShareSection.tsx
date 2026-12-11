@@ -155,7 +155,7 @@ export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMo
             )}
           </form>
           {note && <span className="status-note" role="status">{note}</span>}
-          {kind === 'routine' && mode && onMode && (
+          {kind === 'routine' && mode && onMode && (itemId ? shares.length > 0 : pending.length > 0) && (
             <div className="field">
               <span id={`${ids}-mode`} className="label">{sv.share.checkMode}</span>
               <div className="seg two" role="group" aria-labelledby={`${ids}-mode`}>
