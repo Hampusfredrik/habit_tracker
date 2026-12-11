@@ -4,7 +4,7 @@
 
 import type { Entry, Tracker, Variable } from '../db';
 import { addDays, dayKey, formatTime, startOfDay } from './dates';
-import { levelsOf, round2 } from './trackers';
+import { countQty, levelsOf, round2 } from './trackers';
 
 export type ExportRange = 7 | 30 | 90 | 'all';
 export type ExportLayout = 'entries' | 'variables' | 'daily';
@@ -34,7 +34,7 @@ export function exportVariables(vars: Variable[], entries: Entry[]): Variable[] 
 export function codeOf(v: Variable, val: true | number | string): Cell {
   switch (v.type) {
     case 'count':
-      return 1;
+      return countQty(val);
     case 'number':
     case 'duration':
       return typeof val === 'number' ? val : '';
@@ -67,7 +67,8 @@ function columnName(v: Variable, layout: ExportLayout): string {
 /** A stored value as an export cell: Count → 1, numbers stay numbers, the rest as stored. */
 function cellOf(v: Variable, val: true | number | string | undefined): Cell {
   if (val === undefined) return v.type === 'count' ? 0 : '';
-  if (v.type === 'count' || val === true) return 1;
+  if (v.type === 'count') return countQty(val);
+  if (val === true) return 1;
   return val;
 }
 
@@ -121,7 +122,7 @@ export function buildExport(
       if (v.type === 'number' || v.type === 'duration') return round2(vals.reduce<number>((a, x) => a + (typeof x === 'number' ? x : 0), 0));
       if (v.type === 'text' || v.type === 'ordinal') return vals.map(String).filter(Boolean).join('; ');
       if (v.type === 'binary') return vals.filter((x) => x === 'Yes').length;
-      return vals.length;
+      return v.type === 'count' ? vals.reduce<number>((a, x) => a + countQty(x), 0) : vals.length;
     });
     rows.push([dayKey(d), ...cells, list.length]);
   }

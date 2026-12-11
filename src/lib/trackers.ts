@@ -111,14 +111,33 @@ export function typeTag(v: Pick<Variable, 'type' | 'unit'>): string {
 
 export type Val = true | number | string;
 
+/** Most times one count can be logged in a single entry. */
+export const MAX_QTY = 99;
+
+/** How many times a stored count value stands for: true is once, a number is that many times. */
+export function countQty(val: Val | undefined): number {
+  if (val === undefined) return 0;
+  if (typeof val === 'number') return Math.min(MAX_QTY, Math.max(1, Math.round(val)));
+  return 1;
+}
+
+/** How many occurrences of a variable an entry holds: a count's quantity, otherwise 1 if it is there. */
+export function amountOf(v: Pick<Variable, 'type'>, val: Val | undefined): number {
+  if (val === undefined) return 0;
+  return v.type === 'count' ? countQty(val) : 1;
+}
+
 /**
  * Turn a typed/picked raw value into the stored value for a variable, or null
  * if it is not valid (e.g. not a number, empty text, unknown level).
  */
 export function toVal(v: Pick<Variable, 'type' | 'levels'>, raw: string | true | undefined): Val | null {
   switch (v.type) {
-    case 'count':
-      return true;
+    case 'count': {
+      // Once is stored as true (as before); more than once as the number of times.
+      const n = raw === true || raw === undefined ? 1 : Math.round(Number(raw));
+      return Number.isFinite(n) && n > 1 ? Math.min(n, MAX_QTY) : true;
+    }
     case 'number':
     case 'duration': {
       const n = parseDecimal(String(raw ?? ''));
@@ -140,7 +159,8 @@ export function toVal(v: Pick<Variable, 'type' | 'levels'>, raw: string | true |
 
 /** Display a stored value: "120 ml", "12 min", "1 h 25 min", "Ja", "Mellan", "text". Empty for count. */
 export function valueLabel(v: Pick<Variable, 'type' | 'unit'>, val: Val): string {
-  if (val === true || v.type === 'count') return '';
+  if (v.type === 'count') return countQty(val) > 1 ? `×${countQty(val)}` : '';
+  if (val === true) return '';
   if (typeof val === 'number') {
     // An hour or more reads better as hours and minutes: "1 h 25 min".
     if (v.type === 'duration' && val >= 60) {

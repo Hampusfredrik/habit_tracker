@@ -8,10 +8,11 @@ import { whoLanes } from '../lib/who';
 import { dayKey, formatTime, isSameDay } from '../lib/dates';
 import {
   ago, binaryLabel, choicesOf, dayPercent, entryLabel, fmtDur, formatNumber, logTime, onColor, toVal, typeTag, type Val,
+  amountOf, countQty, MAX_QTY,
 } from '../lib/trackers';
 import { addEntry, deleteEntry, restoreEntry, startTimer, stopTimer, timerKey, updateEntry, type Timers } from '../data/trackers';
 import { showToast } from '../lib/toast';
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, PencilIcon, SmallPlusIcon, StopIcon, TimerIcon } from './Icons';
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, MinusIcon, PencilIcon, SmallPlusIcon, StopIcon, TimerIcon } from './Icons';
 
 export interface TrackerData {
   tracker: Tracker;
@@ -70,7 +71,7 @@ export function TrackerCard(p: Props) {
     for (let i = entries.length - 1; i >= 0; i--) if (vid in entries[i].vals) return entries[i];
     return null;
   };
-  const countOf = (vid: string) => day.filter((e) => vid in e.vals).length;
+  const countOf = (v: Variable) => day.reduce((a, e) => a + amountOf(v, e.vals[v.id]), 0);
   const sub = (v: Variable) => {
     const tag = typeTag(v);
     const last = lastOf(v.id);
@@ -227,14 +228,28 @@ export function TrackerCard(p: Props) {
                     <span className="var-label">{v.label}</span>
                     <span className="var-sub" style={on ? { color: 'inherit' } : undefined}>{sub(v)}</span>
                   </span>
-                  <span className="var-count">{countOf(v.id)}</span>
+                  <span className="var-count">{countOf(v)}</span>
                 </button>
               );
             })}
           </div>
-          {picked.filter((v) => v.type !== 'count').map((v) => {
+          {picked.map((v) => {
             const choices = choicesOf(v);
             const fid = `${ids}-c-${v.id}`;
+            if (v.type === 'count') {
+              const q = countQty(comboVals[v.id]);
+              const setQ = (n: number) => setCombo({ ...combo, [v.id]: String(Math.min(MAX_QTY, Math.max(1, n))) });
+              return (
+                <div key={v.id} className="qty-row">
+                  <span id={fid} className="label">{v.label}</span>
+                  <div className="stepper" role="group" aria-labelledby={fid}>
+                    <button type="button" className="step-btn" aria-label={sv.trackers.qtyLess(v.label)} disabled={q <= 1} onClick={() => setQ(q - 1)}><MinusIcon /></button>
+                    <span className="step-val" aria-live="polite">{sv.trackers.qty(q)}</span>
+                    <button type="button" className="step-btn" aria-label={sv.trackers.qtyMore(v.label)} disabled={q >= MAX_QTY} onClick={() => setQ(q + 1)}><SmallPlusIcon /></button>
+                  </div>
+                </div>
+              );
+            }
             return (
               <div key={v.id} className="field">
                 <label htmlFor={fid} className="label">
@@ -258,7 +273,7 @@ export function TrackerCard(p: Props) {
           })}
           <button type="button" className="btn-primary small" disabled={!comboOk}
             onClick={async () => { if (!comboOk) return; await log(comboVals); setCombo({}); }}>
-            {picked.length ? sv.trackers.comboLog(picked.map((v) => v.label)) : sv.trackers.comboPick}
+            {picked.length ? sv.trackers.comboLog(picked.map((v) => v.label + (v.type === 'count' && countQty(comboVals[v.id]) > 1 ? ` ×${countQty(comboVals[v.id])}` : ''))) : sv.trackers.comboPick}
           </button>
         </div>
       ) : (
@@ -281,7 +296,7 @@ export function TrackerCard(p: Props) {
                   <span className="var-label">{v.label}</span>
                   <span className="var-sub" style={running ? { color: 'inherit' } : undefined}>{running ? sv.trackers.running : sub(v)}</span>
                 </span>
-                <span className="var-count">{running ? fmtDur(now - start) : countOf(v.id)}</span>
+                <span className="var-count">{running ? fmtDur(now - start) : countOf(v)}</span>
               </button>
             );
           })}

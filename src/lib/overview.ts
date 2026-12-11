@@ -5,7 +5,7 @@
 import type { Entry, Routine, Variable } from '../db';
 import { addDays, dayKey } from './dates';
 import { bestStreak, countDone, firstCheckDay, isPausedNow, planned, streak, type SlotMap } from './routines';
-import { round2 } from './trackers';
+import { amountOf, round2 } from './trackers';
 
 export type RangeDays = 7 | 30 | 90;
 export const RANGES: RangeDays[] = [7, 30, 90];
@@ -163,7 +163,7 @@ export function trackerStat(vars: Variable[], entries: Entry[], days: Date[]): T
     const list = byDay.get(dayKey(day)) ?? [];
     const segments: BarSegment[] = [];
     for (const v of active) {
-      const n = list.filter((e) => v.id in e.vals).length;
+      const n = list.reduce((a, e) => a + amountOf(v, e.vals[v.id]), 0);
       if (n) segments.push({ variableId: v.id, count: n });
     }
     const other = list.reduce((a, e) => a + Object.keys(e.vals).filter((id) => !known.has(id)).length, 0);
@@ -179,7 +179,7 @@ export function trackerStat(vars: Variable[], entries: Entry[], days: Date[]): T
     const yes = mine.filter((e) => e.vals[v.id] === 'Yes').length;
     return {
       variable: v,
-      count: mine.length,
+      count: mine.reduce((a, e) => a + amountOf(v, e.vals[v.id]), 0),
       pct: total ? Math.round((mine.length / total) * 100) : 0,
       gapMin: meanGapMinutes(mine.map((e) => new Date(e.at).getTime()).sort((a, b) => a - b)),
       sum: v.type === 'number' || v.type === 'duration' ? round2(nums.reduce((a, x) => a + x, 0)) : null,
