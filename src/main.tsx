@@ -8,6 +8,7 @@ import '@fontsource/inter/latin-700.css';
 import './styles.css';
 import App from './App';
 import { loadThemePref, resolveDark } from './lib/theme';
+import { keepUpdated } from './lib/updates';
 
 // Set the theme class before the first paint to avoid a light/dark flash.
 {
@@ -20,3 +21,5 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+keepUpdated();

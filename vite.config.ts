@@ -19,7 +19,8 @@ export default defineConfig({
     // and https://github.com/vite-pwa/docs/blob/main/guide/register-service-worker.md
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // Registered in src/lib/updates.ts (checks for and loads new versions).
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'robots.txt'],
       manifest: {
         name: 'Rutiner',
@@ -45,6 +46,9 @@ export default defineConfig({
         navigateFallback: `${BASE}index.html`,
         // Push notifications for reminders (public/push-sw.js).
         importScripts: ['push-sw.js'],
+        // A new version takes over at once (src/lib/updates.ts then reloads the page).
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],
