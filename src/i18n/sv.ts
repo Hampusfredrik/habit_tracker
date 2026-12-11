@@ -340,7 +340,7 @@ export const sv = {
     modeShared: 'Gemensam',
     modeEach: 'Var för sig',
     modeSharedHint: 'En bock för alla: bockar någon av är det klart för alla.',
-    modeEachHint: 'Var och en bockar av sitt eget och ser bara sina egna bockar.',
+    modeEachHint: 'Var och en bockar av sitt eget och ser om de andra har gjort det.',
     sharedBy: (email: string) => `Delad av ${email}`,
     sharedWithYou: 'Delad med dig',
     sharedInBody: 'Du kan bocka av och logga, men bara ägaren kan ändra eller ta bort den.',
