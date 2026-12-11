@@ -3,7 +3,7 @@ export const sv = {
   appName: 'Vanor',
 
   tabs: {
-    routines: 'Vanor',
+    routines: 'Rutiner',
     trackers: 'Trackers',
     overview: 'Översikt',
     settings: 'Inställningar',
@@ -12,7 +12,7 @@ export const sv = {
 
   header: {
     today: 'Idag',
-    addRoutine: 'Lägg till vana',
+    addRoutine: 'Lägg till rutin',
     addTracker: 'Ny tracker',
     weekAria: 'Välj dag',
     yesterday: 'Igår',
@@ -21,15 +21,15 @@ export const sv = {
   },
 
   empty: {
-    routinesTitle: 'Inga vanor än',
+    routinesTitle: 'Inga rutiner än',
     routinesBody:
-      'Vanor är saker du planerar att göra, till exempel ta medicin eller gå en promenad. Välj dagar och tider och bocka av dem här. Tryck på + för att lägga till en.',
+      'Rutiner är saker du planerar att göra, till exempel ta medicin eller gå en promenad. Välj dagar och tider och bocka av dem här. Tryck på + för att lägga till en.',
     trackersTitle: 'Inga trackers än',
     trackersBody:
       'Trackers loggar saker när de händer, som blöjbyten eller amningar. Tryck på + för att lägga till en.',
     overviewTitle: 'Inget att visa än',
     overviewBody:
-      'Här ser du historik och statistik för dina vanor och trackers. Lägg till en vana eller tracker med + under Vanor eller Trackers.',
+      'Här ser du historik och statistik för dina rutiner och trackers. Lägg till en rutin eller tracker med + under Rutiner eller Trackers.',
   },
 
 
@@ -130,11 +130,6 @@ export const sv = {
   },
 
   trackerSheet: {
-    kindAria: 'Typ',
-    routine: 'Vana',
-    tracker: 'Tracker',
-    routineHint: 'Planerade dagar. Bocka av när det är gjort.',
-    trackerHint: 'Ingen plan. Logga när det händer, så ofta du vill.',
     newTracker: 'Ny tracker',
     editTracker: 'Redigera tracker',
     namePlaceholder: 't.ex. Blöjbyte',
@@ -171,8 +166,8 @@ export const sv = {
   sheet: {
     save: 'Spara',
     add: 'Lägg till',
-    newRoutine: 'Ny vana',
-    editRoutine: 'Redigera vana',
+    newRoutine: 'Ny rutin',
+    editRoutine: 'Redigera rutin',
     cancel: 'Avbryt',
     name: 'Namn',
     namePlaceholder: 't.ex. Stretcha 10 minuter',
@@ -191,11 +186,11 @@ export const sv = {
     addOverride: 'Lägg till undantag',
     removeOverride: 'Ta bort undantag',
     overrideDays: (n: number) => `Dagar för undantag ${n}`,
-    pause: 'Pausa vanan',
+    pause: 'Pausa rutinen',
     pauseHint: 'Pausade dagar räknas inte som missade och bryter inte din svit.',
-    addRoutine: 'Lägg till vana',
+    addRoutine: 'Lägg till rutin',
     saveChanges: 'Spara ändringar',
-    deleteRoutine: 'Ta bort vana',
+    deleteRoutine: 'Ta bort rutin',
     confirmDelete: 'Tryck igen för att ta bort',
   },
 
@@ -252,7 +247,7 @@ export const sv = {
     saveBackup: 'Spara kopia',
     restore: 'Återställ…',
     restoreQuestion: (date: string, routines: number, trackers: number) =>
-      `Ersätta allt på den här telefonen med säkerhetskopian från ${date} (${routines} ${routines === 1 ? 'vana' : 'vanor'}, ${trackers} ${trackers === 1 ? 'tracker' : 'trackers'})?`,
+      `Ersätta allt på den här telefonen med säkerhetskopian från ${date} (${routines} ${routines === 1 ? 'rutin' : 'rutiner'}, ${trackers} ${trackers === 1 ? 'tracker' : 'trackers'})?`,
     restoreCancel: 'Avbryt',
     restoreConfirm: 'Ersätt data',
     restored: 'Säkerhetskopian är återställd.',
@@ -269,7 +264,7 @@ export const sv = {
     ranges: { 7: 'Vecka', 30: 'Månad', 90: '3 månader' } as Record<number, string>,
     rangeLabel: (n: number) => `senaste ${n} dagarna`,
     overallDone: (done: number, planned: number) => `${done} av ${planned} planerade dagar klara`,
-    allRoutines: (range: string) => `Alla vanor, ${range}`,
+    allRoutines: (range: string) => `Alla rutiner, ${range}`,
     days: (planned: number) => `/ ${planned} ${planned === 1 ? 'dag' : 'dagar'}`,
     gridAria: (name: string, done: number, planned: number) => `${name}: helt klar ${done} av ${planned} planerade dagar`,
     paused: 'Pausad',
@@ -368,15 +363,15 @@ export const sv = {
   },
   reminder: {
     title: 'Påminn mig',
-    body: 'En notis om vanan inte är avbockad än. Bara du får den.',
+    body: 'En notis om rutinen inte är avbockad än. Bara du får den.',
     when: 'När',
-    atRoutineTime: 'Vid vanans tid',
-    atRoutineTimes: 'Vid vanans tider',
+    atRoutineTime: 'Vid rutinens tid',
+    atRoutineTimes: 'Vid rutinens tider',
     custom: 'Egen tid',
-    atRoutineTimeHint: 'Notisen kommer på vanans tid.',
+    atRoutineTimeHint: 'Notisen kommer på rutinens tid.',
     atRoutineTimesHint: 'En notis för varje tid, om den gången inte är avbockad.',
-    noTimes: 'Vanan har ingen tid. Ange en tid för vanan, eller välj en tid för notisen här.',
-    noTimesLeft: 'Vanan har ingen tid längre, så ingen notis kommer. Ange en tid för vanan eller välj en egen tid.',
+    noTimes: 'Rutinen har ingen tid. Ange en tid för rutinen, eller välj en tid för notisen här.',
+    noTimesLeft: 'Rutinen har ingen tid längre, så ingen notis kommer. Ange en tid för rutinen eller välj en egen tid.',
     time: 'Tid',
     signInFirst: 'Logga in under Inställningar för att få påminnelser.',
     install: 'På iPhone fungerar notiser bara när appen är tillagd på hemskärmen. Lägg till den där och öppna den därifrån.',
@@ -386,6 +381,6 @@ export const sv = {
     failed: 'Det gick inte att spara påminnelsen. Försök igen.',
     loading: 'Hämtar …',
     savedAt: (time: string) => `Påminnelse kl. ${time}.`,
-    savedRoutine: 'Påminnelse på vanans tid.',
+    savedRoutine: 'Påminnelse på rutinens tid.',
   },
 } as const;

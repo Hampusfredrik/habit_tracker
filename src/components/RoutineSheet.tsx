@@ -6,7 +6,6 @@ import { isPausedNow, ordinal, resizeTimes } from '../lib/routines';
 import { deleteRoutine, restoreRoutine, saveRoutine, type RoutineDraft } from '../data/routines';
 import { showToast } from '../lib/toast';
 import { MinusIcon, SmallPlusIcon } from './Icons';
-import { KindPicker, type Kind } from './KindPicker';
 import { ShareSection, shareAfterSave } from './ShareSection';
 import { ReminderSection, reminderAfterSave } from './ReminderSection';
 import type { Reminder } from '../push/push';
@@ -18,7 +17,6 @@ interface Props {
   routine: Routine | null;
   today: Date;
   initialName?: string;
-  onSwitchKind?: (k: Kind, name: string) => void;
   onClose: () => void;
   onSaved?: (id: string, isNew: boolean) => void;
   /** Short messages after saving (sharing a new routine). */
@@ -47,7 +45,7 @@ function freeDays(d: Draft, except = -1): number[] {
   return d.days.filter((x) => !used.has(x));
 }
 
-export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, onClose, onSaved, onToast }: Props) {
+export function RoutineSheet({ routine, today, initialName = '', onClose, onSaved, onToast }: Props) {
   const ids = useId();
   const [d, setD] = useState<Draft>(() => ({ ...draftFrom(routine), ...(routine ? {} : { name: initialName }) }));
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -117,7 +115,6 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
           <h2 id={`${ids}-title`} className="sheet-title">{title}</h2>
         </div>
 
-        {!editing && onSwitchKind && <KindPicker kind="routine" onChange={(k) => k === 'tracker' && onSwitchKind(k, d.name)} />}
 
         <div className="field">
           <label htmlFor={`${ids}-name`} className="label">{sv.sheet.name}</label>

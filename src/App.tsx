@@ -9,7 +9,6 @@ import { TrackersView } from './components/TrackersView';
 import { TrackerSheet } from './components/TrackerSheet';
 import { WeekStrip } from './components/WeekStrip';
 import { ChevronLeftIcon } from './components/Icons';
-import type { Kind } from './components/KindPicker';
 import { isDone, planned } from './lib/routines';
 import { useDoneSlots, useRoutines } from './data/routines';
 import { RoutinesView } from './components/RoutinesView';
@@ -87,7 +86,6 @@ export default function App() {
   >(null);
   const account = useAccount();
   const sharedIn = !!sheet?.item && isSharedIn(sheet.item, account);
-  const switchKind = (k: Kind, name: string) => setSheet({ kind: k, item: null, name } as typeof sheet);
   // Tracker being exported (Overview → Exportera).
   const [exportId, setExportId] = useState<string | null>(null);
 
@@ -250,7 +248,6 @@ export default function App() {
           routine={sheet.item}
           today={today}
           initialName={sheet.name}
-          onSwitchKind={switchKind}
           onClose={() => setSheet(null)}
           onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('rutiner'); } }}
           onToast={setToast}
