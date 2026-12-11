@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import type { CheckMode } from '../db';
 import { sv } from '../i18n/sv';
-import { listShares, shareItem, shareNewItem, unshare, useSyncStatus } from '../sync/controller';
+import { SmallPlusIcon } from './Icons';
+import { addContacts, contactLabel, nameFor, useContacts } from '../sync/contacts';
+import { importContacts, listShares, shareItem, shareNewItem, unshare, useSyncStatus } from '../sync/controller';
 import type { Share, ShareKind } from '../sync/remote';
 
 interface Props {
@@ -22,6 +24,8 @@ export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMo
   const st = useSyncStatus();
   const [shares, setShares] = useState<Share[]>([]);
   const [address, setAddress] = useState('');
+  const [name, setName] = useState('');
+  const contacts = useContacts();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const signedIn = st.configured && !!st.email;
@@ -34,6 +38,9 @@ export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMo
   useEffect(() => {
     if (signedIn) void load();
   }, [signedIn, load]);
+  useEffect(() => {
+    if (signedIn) void importContacts();
+  }, [signedIn]);
 
   if (!st.configured) return null;
 
@@ -41,24 +48,43 @@ export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMo
     e.preventDefault();
     const a = address.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) return setNote(sv.share.badEmail);
+    if (a !== st.email?.toLowerCase()) await addContacts([{ email: a, name }]);
+    const ok = await shareWith(a);
+    if (ok) {
+      setAddress('');
+      setName('');
+    }
+  };
+
+  /** Share with one address (saved item) or remember it until the item is saved. True when it went through. */
+  const shareWith = async (a: string): Promise<boolean> => {
     if (!itemId) {
       // Not saved yet: remember it; it is shared when the item is saved.
-      if (a === st.email?.toLowerCase()) return setNote(sv.share.self);
-      if (pending.includes(a)) return setNote(sv.share.exists);
+      if (a === st.email?.toLowerCase()) {
+        setNote(sv.share.self);
+        return false;
+      }
+      if (pending.includes(a)) {
+        setNote(sv.share.exists);
+        return false;
+      }
       onPending?.([...pending, a]);
-      setAddress('');
       setNote('');
-      return;
+      return true;
     }
     setBusy(true);
     const res = await shareItem(kind, itemId, a);
     setBusy(false);
-    setNote(res === 'ok' ? sv.share.shared(a) : sv.share[res]);
-    if (res === 'ok') {
-      setAddress('');
-      await load();
-    }
+    setNote(res === 'ok' ? sv.share.shared(label(a)) : sv.share[res]);
+    if (res === 'ok') await load();
+    return res === 'ok';
   };
+
+  const label = (email: string) => nameFor(contacts, email) ?? email;
+  const taken = new Set([...(itemId ? shares.map((x) => x.email) : pending)]);
+  const suggestions = contacts.filter((c) => !taken.has(c.email) && c.email !== st.email?.toLowerCase());
+  const typed = address.trim().toLowerCase();
+  const known = contacts.some((c) => c.email === typed);
 
   const remove = async (id: string) => {
     if (!(await unshare(id))) setNote(sv.share.failed);
@@ -77,9 +103,9 @@ export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMo
             <ul className="member-list">
               {pending.map((e) => (
                 <li key={e}>
-                  <span className="member-email">{e}</span>
+                  <Who email={e} name={nameFor(contacts, e)} />
                   <span className="hint">{sv.share.onSave}</span>
-                  <button type="button" className="text-btn danger" aria-label={sv.share.removePendingAria(e)} onClick={() => onPending?.(pending.filter((x) => x !== e))}>
+                  <button type="button" className="text-btn danger" aria-label={sv.share.removePendingAria(label(e))} onClick={() => onPending?.(pending.filter((x) => x !== e))}>
                     {sv.share.removePending}
                   </button>
                 </li>
@@ -90,22 +116,43 @@ export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMo
             <ul className="member-list">
               {shares.map((s) => (
                 <li key={s.id}>
-                  <span className="member-email">{s.email}</span>
+                  <Who email={s.email} name={nameFor(contacts, s.email)} />
                   <span className="hint">{s.accepted_at ? sv.share.active : sv.share.pending}</span>
-                  <button type="button" className="text-btn danger" aria-label={sv.share.removeAria(s.email)} onClick={() => void remove(s.id)}>
+                  <button type="button" className="text-btn danger" aria-label={sv.share.removeAria(label(s.email))} onClick={() => void remove(s.id)}>
                     {sv.share.remove}
                   </button>
                 </li>
               ))}
             </ul>
           )}
+          {suggestions.length > 0 && (
+            <div className="field">
+              <span id={`${ids}-people`} className="label">{sv.share.people}</span>
+              <div className="person-chips" role="group" aria-labelledby={`${ids}-people`}>
+                {suggestions.map((c) => (
+                  <button key={c.email} type="button" className="person-chip" disabled={busy}
+                    aria-label={sv.share.pickAria(contactLabel(c))} onClick={() => void shareWith(c.email)}>
+                    <SmallPlusIcon /> {contactLabel(c)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <form className="field" onSubmit={submit}>
-            <label htmlFor={`${ids}-email`} className="label">{sv.share.email}</label>
+            <label htmlFor={`${ids}-email`} className="label">{contacts.length ? sv.share.emailOther : sv.share.email}</label>
             <div className="invite-row">
               <input id={`${ids}-email`} className="input" type="email" inputMode="email" autoCapitalize="none" autoComplete="off"
                 value={address} onChange={(e) => { setAddress(e.target.value); setNote(''); }} />
               <button type="submit" className="btn-primary small" disabled={busy || !address.trim()}>{busy ? sv.share.sending : itemId ? sv.share.send : sv.share.add}</button>
             </div>
+            {typed && !known && (
+              <>
+                <label htmlFor={`${ids}-name`} className="label share-name-label">{sv.share.name}</label>
+                <input id={`${ids}-name`} className="input" type="text" autoComplete="off" value={name}
+                  placeholder={sv.share.namePlaceholder} onChange={(e) => setName(e.target.value)} />
+                <span className="hint">{sv.share.nameHint}</span>
+              </>
+            )}
           </form>
           {note && <span className="status-note" role="status">{note}</span>}
           {kind === 'routine' && mode && onMode && (
@@ -121,6 +168,16 @@ export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMo
         </>
       )}
     </div>
+  );
+}
+
+/** A person in a share list: their saved name, with the email under it. */
+function Who({ email, name }: { email: string; name: string | null }) {
+  return (
+    <span className="member-email">
+      {name ?? email}
+      {name && <span className="member-sub">{email}</span>}
+    </span>
   );
 }
 

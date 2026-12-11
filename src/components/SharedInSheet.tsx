@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { sv } from '../i18n/sv';
+import { nameFor, useContacts } from '../sync/contacts';
 import { unshare, useSharedIn } from '../sync/controller';
 import { isSharedIn, useAccount } from '../data/account';
 import { ReminderSection } from './ReminderSection';
@@ -15,6 +16,7 @@ export function SharedInSheet({ kind, item, onClose }: Props) {
   const ids = useId();
   const shared = useSharedIn();
   const share = shared.find((s) => (kind === 'routine' ? s.routine_id : s.tracker_id) === item.id);
+  const contacts = useContacts();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -46,7 +48,7 @@ export function SharedInSheet({ kind, item, onClose }: Props) {
         </div>
         <div className="group-box share-box">
           <span className="row-labels">
-            <span className="row-label">{share?.from_email ? sv.share.sharedBy(share.from_email) : sv.share.sharedWithYou}</span>
+            <span className="row-label">{share?.from_email ? sv.share.sharedBy(nameFor(contacts, share.from_email) ?? share.from_email) : sv.share.sharedWithYou}</span>
             <span className="hint">{sv.share.sharedInBody}</span>
           </span>
           {kind === 'routine' && (

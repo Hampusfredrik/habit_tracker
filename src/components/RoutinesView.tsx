@@ -5,6 +5,7 @@ import { SharedTag } from './SharedInSheet';
 import { dayKey, isSameDay } from '../lib/dates';
 import { byFirstTime, isDone, isPausedOn, planned, scheduleLabel, slotsOf, streak, timesFor } from '../lib/routines';
 import { setSlot, useOthersDone } from '../data/routines';
+import { nameFor, useContacts, type Contact } from '../sync/contacts';
 import { useRoutinePeople } from '../sync/controller';
 import type { Person } from '../sync/remote';
 import { CheckIcon, ClockIcon, MinusIcon, ChevronDownIcon } from './Icons';
@@ -38,8 +39,9 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
   // Routines with one check each: how the others are doing on this day.
   const othersDone = useOthersDone();
   const people = useRoutinePeople();
+  const contacts = useContacts();
   const othersFor = (r: Routine) => (r.check_mode === 'each' ? people[r.id] ?? [] : []);
-  const others_ = (r: Routine) => <OthersLine r={r} people={othersFor(r)} done={othersDone?.get(r.id)} selected={selected} />;
+  const others_ = (r: Routine) => <OthersLine r={r} people={othersFor(r)} done={othersDone?.get(r.id)} selected={selected} contacts={contacts} />;
 
   return (
     <>
@@ -220,13 +222,13 @@ export function displayName(email: string | null): string {
 }
 
 /** Under a routine with one check each: whether the others have done it on this day. */
-function OthersLine({ r, people, done, selected }: { r: Routine; people: Person[]; done?: Map<string, Set<string>>; selected: Date }) {
+function OthersLine({ r, people, done, selected, contacts }: { r: Routine; people: Person[]; done?: Map<string, Set<string>>; selected: Date; contacts: Contact[] }) {
   if (!people.length) return null;
   return (
     <span className="row-others">
       {people.map((p) => {
         const n = slotsOf(r, done?.get(p.userId) ?? EMPTY, selected).filter(Boolean).length;
-        const name = displayName(p.email);
+        const name = nameFor(contacts, p.email) ?? displayName(p.email);
         return (
           <span key={p.userId} className={'other' + (n >= r.target ? ' on' : '')}>
             <span className={'dot' + (n >= r.target ? ' done' : '')} aria-hidden="true" />

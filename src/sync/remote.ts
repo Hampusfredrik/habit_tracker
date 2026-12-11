@@ -50,6 +50,8 @@ export interface Remote {
   createHousehold(id: string): Promise<void>;
   shares(kind: ShareKind, itemId: string): Promise<Share[]>;
   share(kind: ShareKind, itemId: string, householdId: string, email: string): Promise<void>;
+  /** Every email you have shared something with (to suggest them again). */
+  sharedWith(me: string): Promise<string[]>;
   /** Withdraw a share (owner) or leave it (the person it was shared with). */
   unshare(id: string): Promise<void>;
   /** Per shared routine, the other people in it (the owner, or those it is shared with). */

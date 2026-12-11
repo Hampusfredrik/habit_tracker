@@ -66,6 +66,11 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
       });
       fail(error);
     },
+    async sharedWith(me: string) {
+      const { data, error } = await sb.from('habit_shares').select('email').eq('created_by', me);
+      fail(error);
+      return [...new Set(((data ?? []) as { email: string }[]).map((r) => r.email))];
+    },
     async unshare(id: string) {
       const { error } = await sb.from('habit_shares').delete().eq('id', id);
       fail(error);

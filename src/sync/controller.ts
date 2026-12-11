@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { db } from '../db';
 import { newId } from '../data/routines';
 import { syncConfig } from './config';
+import { addContacts } from './contacts';
 import { dirtyCount, ensureHousehold, forgetSync, isNews, loadState, syncOnce, TABLES, type SyncState } from './engine';
 import type { Person, Remote, Share, SharedIn, ShareKind } from './remote';
 import { getClient, signIn as sbSignIn, supabaseRemote, type SignInError, type SupabaseClient } from './supabase';
@@ -277,9 +278,21 @@ export async function shareItem(kind: ShareKind, itemId: string, email: string):
     const existing = await remote.shares(kind, itemId);
     if (existing.some((s) => s.email === address)) return 'exists';
     await remote.share(kind, itemId, own, address);
+    await addContacts([{ email: address }]);
     return 'ok';
   } catch (err) {
     return isOffline(err) ? 'offline' : 'failed';
+  }
+}
+
+/** Add everyone you have shared with on the server to the saved people (keeps their names). */
+export async function importContacts(): Promise<void> {
+  if (!remote || !userId) return;
+  try {
+    const emails = await remote.sharedWith(userId);
+    await addContacts(emails.map((email) => ({ email })));
+  } catch {
+    // Offline: the saved people are still there.
   }
 }
 

@@ -114,6 +114,9 @@ class FakeServer {
           email, user_id: null, from_email: FakeServer.email(userId), created_by: userId, accepted_at: null,
         });
       },
+      async sharedWith(me) {
+        return [...new Set(s.shareRows.filter((x) => x.created_by === me).map((x) => x.email))];
+      },
       async unshare(id) {
         s.shareRows = s.shareRows.filter((x) => !(x.id === id && (member(x.household_id) || x.user_id === userId)));
       },
