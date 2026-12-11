@@ -14,7 +14,7 @@ self.addEventListener('push', (event) => {
   }
   const scope = self.registration.scope;
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Vanor', {
+    self.registration.showNotification(data.title || 'Rutiner', {
       body: data.body || '',
       tag: data.tag,
       icon: scope + 'pwa-192x192.png',

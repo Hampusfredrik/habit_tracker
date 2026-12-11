@@ -49,7 +49,7 @@ export async function makeBackup(d: HabitDB = db, now = new Date()): Promise<Bac
 }
 
 export function backupFileName(now: Date): string {
-  return `vanor-backup_${dayKey(now)}.json`;
+  return `rutiner-backup_${dayKey(now)}.json`;
 }
 
 export type ParseResult = { ok: true; backup: Backup } | { ok: false; reason: 'invalid' | 'newer' };

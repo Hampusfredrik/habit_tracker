@@ -1,6 +1,6 @@
 // All user-facing text lives here, so an English option can be added later.
 export const sv = {
-  appName: 'Vanor',
+  appName: 'Rutiner',
 
   tabs: {
     routines: 'Rutiner',

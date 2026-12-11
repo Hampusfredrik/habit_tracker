@@ -1,4 +1,4 @@
-# Vanor – habit and behaviour tracker
+# Rutiner – habit and behaviour tracker
 
 A small, local-first web app (PWA) for iPhone: **routines** you plan and check off, and **trackers** that log things whenever they happen (e.g. diaper changes or feedings). The UI is in Swedish. Data is stored on the device in IndexedDB; when you sign in, it syncs through Supabase, and single routines and trackers can be shared with someone else.
 

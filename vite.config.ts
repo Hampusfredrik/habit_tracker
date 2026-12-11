@@ -22,8 +22,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'robots.txt'],
       manifest: {
-        name: 'Vanor – rutiner och loggar',
-        short_name: 'Vanor',
+        name: 'Rutiner',
+        short_name: 'Rutiner',
         description: 'Rutiner att bocka av och loggar för det som händer under dagen.',
         lang: 'sv-SE',
         dir: 'ltr',
