@@ -6,7 +6,7 @@ import { isPausedNow, ordinal, resizeTimes } from '../lib/routines';
 import { deleteRoutine, saveRoutine, type RoutineDraft } from '../data/routines';
 import { MinusIcon, SmallPlusIcon } from './Icons';
 import { KindPicker, type Kind } from './KindPicker';
-import { ShareSection } from './ShareSection';
+import { ShareSection, shareAfterSave } from './ShareSection';
 
 type Draft = RoutineDraft & { timeOn: boolean; timeList: string[]; overrides: TimeOverride[] };
 
@@ -18,6 +18,8 @@ interface Props {
   onSwitchKind?: (k: Kind, name: string) => void;
   onClose: () => void;
   onSaved?: (id: string, isNew: boolean) => void;
+  /** Short messages after saving (sharing a new routine). */
+  onToast?: (msg: string) => void;
 }
 
 const PRESETS: [string, number[]][] = [
@@ -42,12 +44,13 @@ function freeDays(d: Draft, except = -1): number[] {
   return d.days.filter((x) => !used.has(x));
 }
 
-export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, onClose, onSaved }: Props) {
+export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, onClose, onSaved, onToast }: Props) {
   const ids = useId();
   const [d, setD] = useState<Draft>(() => ({ ...draftFrom(routine), ...(routine ? {} : { name: initialName }) }));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<CheckMode>(routine?.check_mode ?? 'shared');
+  const [pending, setPending] = useState<string[]>([]);
   const editing = !!routine;
   const valid = d.name.trim().length > 0 && d.days.length > 0;
 
@@ -71,11 +74,12 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
     try {
       const draft: RoutineDraft = {
         name: d.name, days: d.days, target: d.target, times: d.timeOn ? d.timeList : null, overrides: d.overrides, paused: d.paused,
-        checkMode: editing ? mode : undefined,
+        checkMode: mode,
       };
       const id = await saveRoutine(draft, today, routine?.id);
       onSaved?.(id, !editing);
       onClose();
+      void shareAfterSave('routine', id, pending, onToast);
     } finally {
       setBusy(false);
     }
@@ -226,7 +230,7 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
           </div>
         )}
 
-        {routine && <ShareSection kind="routine" itemId={routine.id} mode={mode} onMode={setMode} />}
+        <ShareSection kind="routine" itemId={routine?.id} pending={pending} onPending={setPending} mode={mode} onMode={setMode} />
 
         <button type="button" className="btn-primary" disabled={!valid || busy} onClick={save}>
           {editing ? sv.sheet.saveChanges : sv.sheet.addRoutine}

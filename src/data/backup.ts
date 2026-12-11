@@ -14,7 +14,7 @@ export const LAST_BACKUP_KEY = 'lastBackup';
 /** This phone's sync sign-in state (src/sync/engine.ts). Never part of a backup. */
 const SYNC_KEY = 'sync';
 /** Which account this phone uses (src/data/account.ts). Never part of a backup either. */
-const LOCAL_ONLY = new Set([LAST_BACKUP_KEY, SYNC_KEY, ACCOUNT_KEY]);
+const LOCAL_ONLY = new Set([LAST_BACKUP_KEY, SYNC_KEY, ACCOUNT_KEY, 'pendingShares']);
 
 export interface Backup {
   app: typeof BACKUP_APP;

@@ -72,6 +72,7 @@ async function runOnce(): Promise<void> {
     state ??= await ensureHousehold(db, remote, userId, newId);
     await syncOnce(db, remote, state);
     state = await loadState(db);
+    await processPendingShares();
     set({ syncing: false, error: null, errorText: null, lastSyncedAt: state?.lastSyncedAt ?? null, householdId: state?.householdId ?? null });
   } catch (err) {
     set({ syncing: false, error: isOffline(err) ? 'offline' : 'other', errorText: err instanceof Error ? err.message : String(err) });
@@ -157,6 +158,66 @@ export function getRemote(): Remote | null {
 // ---- Sharing single routines and trackers ----------------------------------
 
 export type ShareResult = 'ok' | 'self' | 'exists' | 'offline' | 'failed';
+
+// Shares chosen while creating a routine or tracker. The item has to be on the
+// server first, so they wait in a queue (on the phone) and go out after a sync.
+
+export const PENDING_SHARES_KEY = 'pendingShares';
+interface PendingShare {
+  kind: ShareKind;
+  itemId: string;
+  email: string;
+}
+/** Emails that could not be shared (not offline: refused), per item. */
+const shareFailures = new Map<string, string[]>();
+
+async function loadPending(): Promise<PendingShare[]> {
+  return ((await db.meta.get(PENDING_SHARES_KEY))?.value as PendingShare[] | undefined) ?? [];
+}
+
+async function processPendingShares(): Promise<void> {
+  const list = await loadPending();
+  if (!list.length || !remote || !state) return;
+  const left: PendingShare[] = [];
+  for (const p of list) {
+    const item = await (p.kind === 'routine' ? db.routines : db.trackers).get(p.itemId);
+    if (!item || item.deleted_at) continue;
+    if (item.household_id !== state.householdId || item.dirty) {
+      left.push(p); // not uploaded yet
+      continue;
+    }
+    try {
+      const existing = await remote.shares(p.kind, p.itemId);
+      if (!existing.some((x) => x.email === p.email)) await remote.share(p.kind, p.itemId, state.householdId, p.email);
+    } catch (err) {
+      if (isOffline(err)) left.push(p);
+      else shareFailures.set(p.itemId, [...(shareFailures.get(p.itemId) ?? []), p.email]);
+    }
+  }
+  await db.meta.put({ key: PENDING_SHARES_KEY, value: left });
+}
+
+export type NewShareResult = { status: 'ok' | 'queued' | 'failed'; emails: string[] };
+
+/**
+ * Share a routine or tracker that was just created: queue the emails, sync,
+ * and report whether they went out, are waiting for a connection, or failed.
+ */
+export async function shareNewItem(kind: ShareKind, itemId: string, emails: string[]): Promise<NewShareResult> {
+  const own = status.email?.toLowerCase();
+  const clean = [...new Set(emails.map((e) => e.trim().toLowerCase()))].filter((e) => e && e !== own);
+  if (!clean.length) return { status: 'ok', emails: [] };
+  await db.transaction('rw', db.meta, async () => {
+    const cur = ((await db.meta.get(PENDING_SHARES_KEY))?.value as PendingShare[] | undefined) ?? [];
+    await db.meta.put({ key: PENDING_SHARES_KEY, value: [...cur, ...clean.map((email) => ({ kind, itemId, email }))] });
+  });
+  if (remote && userId) await syncNow();
+  const failed = shareFailures.get(itemId) ?? [];
+  shareFailures.delete(itemId);
+  if (failed.length) return { status: 'failed', emails: failed };
+  const waiting = (await loadPending()).filter((p) => p.itemId === itemId).map((p) => p.email);
+  return waiting.length ? { status: 'queued', emails: waiting } : { status: 'ok', emails: clean };
+}
 
 /** Share one of your routines or trackers with an email address. */
 export async function shareItem(kind: ShareKind, itemId: string, email: string): Promise<ShareResult> {

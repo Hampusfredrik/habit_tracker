@@ -257,6 +257,7 @@ export default function App() {
           onSwitchKind={switchKind}
           onClose={() => setSheet(null)}
           onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('rutiner'); } }}
+          onToast={setToast}
         />
       )}
       {sheet?.kind === 'tracker' && !sharedIn && (
@@ -268,6 +269,7 @@ export default function App() {
           initialName={sheet.name}
           onClose={() => setSheet(null)}
           onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('trackers'); } }}
+          onToast={setToast}
         />
       )}
       {exportTracker && (

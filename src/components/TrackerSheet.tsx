@@ -5,7 +5,7 @@ import { MAX_VARIABLES, VARIABLE_TYPES, variableColors } from '../lib/trackers';
 import { deleteTracker, saveTracker, type VariableDraft } from '../data/trackers';
 import { ChevronDownIcon, CloseIcon, SmallPlusIcon, SlidersIcon } from './Icons';
 import { Switch } from './RoutineSheet';
-import { ShareSection } from './ShareSection';
+import { ShareSection, shareAfterSave } from './ShareSection';
 
 interface Props {
   tracker: Tracker | null; // null = new
@@ -14,13 +14,15 @@ interface Props {
   initialName?: string;
   onClose: () => void;
   onSaved?: (id: string, isNew: boolean) => void;
+  /** Short messages after saving (sharing a new tracker). */
+  onToast?: (msg: string) => void;
 }
 
 type Row = VariableDraft & { key: string };
 let keySeq = 0;
 const blank = (): Row => ({ key: `n${keySeq++}`, label: '', type: 'count', unit: '', levels: '' });
 
-export function TrackerSheet({ tracker, variables, dark, initialName = '', onClose, onSaved }: Props) {
+export function TrackerSheet({ tracker, variables, dark, initialName = '', onClose, onSaved, onToast }: Props) {
   const ids = useId();
   const editing = !!tracker;
   const active = variables.filter((v) => !v.archived).sort((a, b) => a.sort - b.sort);
@@ -33,6 +35,7 @@ export function TrackerSheet({ tracker, variables, dark, initialName = '', onClo
   const [combine, setCombine] = useState(!!tracker?.combine);
   const [advanced, setAdvanced] = useState(() => active.some((v) => v.type !== 'count'));
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pending, setPending] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const colors = variableColors(dark);
   const named = rows.filter((r) => r.label.trim()).length;
@@ -53,6 +56,7 @@ export function TrackerSheet({ tracker, variables, dark, initialName = '', onClo
       const id = await saveTracker({ name, combine, variables: rows }, tracker?.id);
       onSaved?.(id, !editing);
       onClose();
+      void shareAfterSave('tracker', id, pending, onToast);
     } finally {
       setBusy(false);
     }
@@ -143,7 +147,7 @@ export function TrackerSheet({ tracker, variables, dark, initialName = '', onClo
           </div>
         )}
 
-        {tracker && <ShareSection kind="tracker" itemId={tracker.id} />}
+        <ShareSection kind="tracker" itemId={tracker?.id} pending={pending} onPending={setPending} />
 
         <button type="button" className="btn-primary" disabled={!valid || busy} onClick={save}>
           {editing ? sv.sheet.saveChanges : sv.trackerSheet.addTracker}
