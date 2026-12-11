@@ -65,13 +65,17 @@ interface Due {
   auth: string;
   routine_id: string;
   routine_name: string;
+  slot: number; // -1 = the chosen time, 0… = the routine's times of day
   done: number;
   target: number;
 }
 
 function message(d: Due) {
-  const body = d.target > 1 ? `${d.done} av ${d.target} avbockade i dag.` : 'Inte avbockad än i dag.';
-  return { title: d.routine_name, body, tag: `routine-${d.routine_id}`, url: APP_URL };
+  let body: string;
+  if (d.slot >= 0) body = d.target > 1 ? `Dags för gång ${d.slot + 1} av ${d.target}.` : 'Dags nu.';
+  else body = d.target > 1 ? `${d.done} av ${d.target} avbockade i dag.` : 'Inte avbockad än i dag.';
+  // One tag per time of day, so a later reminder doesn't replace an earlier one.
+  return { title: d.routine_name, body, tag: `routine-${d.routine_id}-${d.slot}`, url: APP_URL };
 }
 
 async function sendDue(): Promise<{ sent: number; gone: number; failed: number }> {
@@ -84,7 +88,7 @@ async function sendDue(): Promise<{ sent: number; gone: number; failed: number }
   await Promise.all(
     due.map(async (d) => {
       try {
-        const r = await sendPush(d, message(d), keys, SUBJECT, { ttl: 3600, topic: d.routine_id.replace(/-/g, '') });
+        const r = await sendPush(d, message(d), keys, SUBJECT, { ttl: 3600 });
         if (r.gone) gone.push(d.endpoint);
         else if (r.status >= 200 && r.status < 300) sent++;
         else {

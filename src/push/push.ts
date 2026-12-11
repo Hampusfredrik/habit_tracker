@@ -131,19 +131,34 @@ export async function forgetDevice(): Promise<void> {
   }
 }
 
-/** The reminder time for a routine, null when off, undefined when it couldn't be loaded. */
-export async function loadReminder(routineId: string): Promise<string | null | undefined> {
+/** A reminder that is on. at null = at the routine's own times; "HH:MM" = one chosen time. */
+export interface Reminder {
+  at: string | null;
+}
+
+/** Whether the routine has times of day a reminder can follow. */
+export function hasTimes(times: string[] | null | undefined): boolean {
+  return !!times?.some((t) => /^\d\d:\d\d$/.test(t));
+}
+
+/** A new reminder: at the routine's times when it has any, else at 08:00. */
+export function defaultReminder(times: string[] | null | undefined): Reminder {
+  return { at: hasTimes(times) ? null : defaultReminderTime(times) };
+}
+
+/** The routine's reminder: null when off, undefined when it couldn't be loaded. */
+export async function loadReminder(routineId: string): Promise<Reminder | null | undefined> {
   const ctx = pushContext();
   if (!ctx) return undefined;
   const { data, error } = await ctx.client.from('habit_reminders').select('at').eq('routine_id', routineId).maybeSingle();
   if (error) return undefined;
-  return (data as { at: string } | null)?.at ?? null;
+  return data ? { at: (data as { at: string | null }).at } : null;
 }
 
 export type ReminderResult = 'ok' | 'offline' | 'failed';
 
-/** Turn the reminder on (or change its time). The routine is uploaded first if needed. */
-export async function setReminder(routineId: string, at: string): Promise<ReminderResult> {
+/** Turn the reminder on (or change it). at null = at the routine's times. The routine is uploaded first if needed. */
+export async function setReminder(routineId: string, at: string | null): Promise<ReminderResult> {
   const ctx = pushContext();
   if (!ctx) return 'failed';
   const r = await db.routines.get(routineId);

@@ -8,7 +8,7 @@ import { MinusIcon, SmallPlusIcon } from './Icons';
 import { KindPicker, type Kind } from './KindPicker';
 import { ShareSection, shareAfterSave } from './ShareSection';
 import { ReminderSection, reminderAfterSave } from './ReminderSection';
-import { defaultReminderTime } from '../push/push';
+import type { Reminder } from '../push/push';
 
 type Draft = RoutineDraft & { timeOn: boolean; timeList: string[]; overrides: TimeOverride[] };
 
@@ -53,7 +53,7 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<CheckMode>(routine?.check_mode ?? 'shared');
   const [pending, setPending] = useState<string[]>([]);
-  const [reminderAt, setReminderAt] = useState<string | null>(null);
+  const [reminder, setReminder] = useState<Reminder | null>(null);
   const editing = !!routine;
   const valid = d.name.trim().length > 0 && d.days.length > 0;
 
@@ -84,7 +84,7 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
       onClose();
       void (async () => {
         await shareAfterSave('routine', id, pending, onToast);
-        if (!editing) await reminderAfterSave(id, reminderAt, onToast);
+        if (!editing) await reminderAfterSave(id, reminder, onToast);
       })();
     } finally {
       setBusy(false);
@@ -236,8 +236,8 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
           </div>
         )}
 
-        <ReminderSection routineId={routine?.id} defaultTime={defaultReminderTime(d.timeOn ? d.timeList : null)}
-          pending={reminderAt} onPending={setReminderAt} />
+        <ReminderSection routineId={routine?.id} times={d.timeOn ? d.timeList : null} multi={d.target > 1}
+          pending={reminder} onPending={setReminder} />
 
         <ShareSection kind="routine" itemId={routine?.id} pending={pending} onPending={setPending} mode={mode} onMode={setMode} />
 
