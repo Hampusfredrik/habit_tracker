@@ -375,7 +375,12 @@ export async function sendFeedback(message: string): Promise<'ok' | 'offline' | 
   }
 }
 
-/** Per shared routine, the other people in it, as of the last sync. */
-export function useRoutinePeople(): Record<string, Person[]> {
+/** Per shared routine or tracker, the other people in it, as of the last sync. */
+export function useSharedPeople(): Record<string, Person[]> {
   return useLiveQuery(async () => (await loadState(db))?.people ?? {}, []) ?? {};
+}
+
+/** The signed-in user's id (as of the last sync), or null. */
+export function useMyUserId(): string | null {
+  return useLiveQuery(async () => (await loadState(db))?.userId ?? null, []) ?? null;
 }

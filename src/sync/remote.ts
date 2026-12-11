@@ -60,8 +60,8 @@ export interface Remote {
   putContacts(me: string, rows: Contact[]): Promise<void>;
   /** Withdraw a share (owner) or leave it (the person it was shared with). */
   unshare(id: string): Promise<void>;
-  /** Per shared routine, the other people in it (the owner, or those it is shared with). */
-  routinePeople(me: string): Promise<Record<string, Person[]>>;
+  /** Per shared routine or tracker, the other people in it (the owner, or those it is shared with). */
+  sharedPeople(me: string): Promise<Record<string, Person[]>>;
   /** Send feedback from Settings. Only readable in the Supabase dashboard. */
   sendFeedback(message: string, appVersion: string): Promise<void>;
 }

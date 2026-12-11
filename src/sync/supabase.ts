@@ -88,9 +88,9 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
       const { error } = await sb.from('habit_shares').delete().eq('id', id);
       fail(error);
     },
-    async routinePeople(me: string) {
-      // Row-level security returns shares of your own routines and shares made to you.
-      const { data, error } = await sb.from('habit_shares').select('routine_id,user_id,email,created_by,from_email').not('routine_id', 'is', null);
+    async sharedPeople(me: string) {
+      // Row-level security returns shares of your own items and shares made to you.
+      const { data, error } = await sb.from('habit_shares').select('routine_id,tracker_id,user_id,email,created_by,from_email');
       fail(error);
       return peopleFromShares((data ?? []) as ShareRow[], me);
     },
@@ -108,14 +108,18 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
 }
 
 interface ShareRow {
-  routine_id: string;
+  routine_id: string | null;
+  tracker_id?: string | null;
   user_id: string | null;
   email: string;
   created_by: string;
   from_email: string | null;
 }
 
-/** Shares of your routines name who they're shared with; a share made to you names the owner. */
+/**
+ * Per shared routine or tracker (by its id): the other people in it. Shares of
+ * your items name who they're shared with; a share made to you names the owner.
+ */
 export function peopleFromShares(rows: ShareRow[], me: string): Record<string, Person[]> {
   const out: Record<string, Person[]> = {};
   const add = (rid: string, p: Person) => {
@@ -123,9 +127,11 @@ export function peopleFromShares(rows: ShareRow[], me: string): Record<string, P
     if (p.userId !== me && !list.some((x) => x.userId === p.userId)) list.push(p);
   };
   for (const r of rows) {
-    out[r.routine_id] ??= []; // shared, even if nobody has signed in to take it yet
-    if (r.user_id === me) add(r.routine_id, { userId: r.created_by, email: r.from_email });
-    else if (r.user_id) add(r.routine_id, { userId: r.user_id, email: r.email });
+    const item = r.routine_id ?? r.tracker_id;
+    if (!item) continue;
+    out[item] ??= []; // shared, even if nobody has signed in to take it yet
+    if (r.user_id === me) add(item, { userId: r.created_by, email: r.from_email });
+    else if (r.user_id) add(item, { userId: r.user_id, email: r.email });
   }
   return out;
 }

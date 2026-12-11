@@ -2,6 +2,9 @@ import { useId, useState } from 'react';
 import type { Entry, Tracker, Variable } from '../db';
 import { sv } from '../i18n/sv';
 import { SharedTag } from './SharedInSheet';
+import { personName, useContacts } from '../sync/contacts';
+import { useMyUserId, useSharedPeople } from '../sync/controller';
+import { whoLanes } from '../lib/who';
 import { dayKey, formatTime, isSameDay } from '../lib/dates';
 import {
   ago, binaryLabel, choicesOf, dayPercent, entryLabel, fmtDur, formatNumber, logTime, onColor, toVal, typeTag, type Val,
@@ -108,6 +111,18 @@ export function TrackerCard(p: Props) {
   const pVal = pv && !pChoices ? toVal(pv, pending!.value) : null;
 
   const timeline = [...day].sort((a, b) => a.at.localeCompare(b.at));
+  // Shared tracker: one lane per person, and their name in the log.
+  const others = useSharedPeople()[tr.id];
+  const me = useMyUserId();
+  const contacts = useContacts();
+  const lanes = others ? whoLanes(timeline, me, others, { me: sv.trackers.you, other: sv.routines.someone, of: (x) => personName(contacts, x.email) }) : null;
+  const whoOf = (e: Entry) => lanes?.find((l) => l.entries.includes(e))?.label ?? null;
+  const tick = (e: Entry) => {
+    const keys = Object.keys(e.vals);
+    return <span key={e.id} className="tick" style={{ left: `${dayPercent(new Date(e.at))}%`, background: keys.length > 1 ? 'var(--ink)' : p.colorOf(keys[0]) }} />;
+  };
+  const nowMark = isToday && <span className="now-mark" style={{ left: `${dayPercent(new Date(now))}%` }} />;
+  const axis = <div className="timeline-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>;
   const logList = [...day].sort((a, b) => b.at.localeCompare(a.at));
 
   const openEdit = (e: Entry) => {
@@ -145,7 +160,7 @@ export function TrackerCard(p: Props) {
     <div className="card tracker-card">
       <div className="tc-head">
         <div className="tc-title">
-          <span className="tc-name">{tr.name}<SharedTag item={tr} /></span>
+          <span className="tc-name">{tr.name}<SharedTag item={tr} shared={!!others} /></span>
           <span className="tc-last">{lastLabelFor(p, selected, now)}</span>
         </div>
         <div className="tc-right">
@@ -157,17 +172,30 @@ export function TrackerCard(p: Props) {
         </div>
       </div>
 
-      <div className="timeline-wrap">
-        <div className="timeline" role="img"
-          aria-label={sv.trackers.timelineAria(timeline.length, timeline[0] && formatTime(new Date(timeline[0].at)), timeline.length ? formatTime(new Date(timeline[timeline.length - 1].at)) : undefined)}>
-          {timeline.map((e) => {
-            const keys = Object.keys(e.vals);
-            return <span key={e.id} className="tick" style={{ left: `${dayPercent(new Date(e.at))}%`, background: keys.length > 1 ? 'var(--ink)' : p.colorOf(keys[0]) }} />;
-          })}
-          {isToday && <span className="now-mark" style={{ left: `${dayPercent(new Date(now))}%` }} />}
+      {lanes ? (
+        <div className="timeline-wrap lanes">
+          {lanes.map((l) => (
+            <div key={l.key} className="lane">
+              <span className="lane-label">{l.label}</span>
+              <div className="timeline lane-line" role="img"
+                aria-label={sv.trackers.laneAria(l.label, l.entries.length, l.entries[0] && formatTime(new Date(l.entries[0].at)), l.entries.length ? formatTime(new Date(l.entries[l.entries.length - 1].at)) : undefined)}>
+                {l.entries.map(tick)}
+                {nowMark}
+              </div>
+            </div>
+          ))}
+          <div className="lane"><span className="lane-label" aria-hidden="true" />{axis}</div>
         </div>
-        <div className="timeline-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-      </div>
+      ) : (
+        <div className="timeline-wrap">
+          <div className="timeline" role="img"
+            aria-label={sv.trackers.timelineAria(timeline.length, timeline[0] && formatTime(new Date(timeline[0].at)), timeline.length ? formatTime(new Date(timeline[timeline.length - 1].at)) : undefined)}>
+            {timeline.map(tick)}
+            {nowMark}
+          </div>
+          {axis}
+        </div>
+      )}
 
       <div className="whens" role="group" aria-label={sv.trackers.whenAria}>
         <span className="whens-label">{sv.trackers.when}</span>
@@ -308,15 +336,17 @@ export function TrackerCard(p: Props) {
             const label = entryLabel(e, p.allVars);
             const time = formatTime(new Date(e.at));
             const editing = edit?.id === e.id;
+            const who = whoOf(e);
             const choices = single ? choicesOf(single) : null;
             const hasInput = !!single && (single.type === 'number' || single.type === 'duration' || (single.type === 'text') || (single.type === 'ordinal' && !choices));
             return (
               <div key={e.id} className="log-item">
-                <button type="button" className="log-row" aria-label={sv.trackers.entryAria(label, time)} aria-expanded={editing} onClick={() => openEdit(e)}>
+                <button type="button" className="log-row" aria-label={sv.trackers.entryAria(who ? `${label}, ${who}` : label, time)} aria-expanded={editing} onClick={() => openEdit(e)}>
                   <span className="log-time">{time}</span>
                   <span className="log-dot" style={{ background: keys.length > 1 ? 'var(--ink)' : p.colorOf(keys[0]) }} />
                   <span className="log-text">
                     <span className="log-label">{label}</span>
+                    {who && <span className="log-who">{who}</span>}
                     {e.note && <span className="log-note">{e.note}</span>}
                   </span>
                   <span className="log-pencil"><PencilIcon /></span>
@@ -374,13 +404,14 @@ export function TrackerCard(p: Props) {
 
 /** Compact card for trackers with more than three variables. */
 export function TrackerCompactCard(p: TrackerData & { selected: Date; now: number; onOpen: () => void; onEdit: () => void }) {
+  const sharedPeople = useSharedPeople();
   const day = dayEntries(p.entries, p.selected);
   const isToday = isSameDay(p.selected, new Date(p.now));
   return (
     <div className="card tracker-compact-wrap">
     <button type="button" className="tracker-compact" aria-label={sv.trackers.openAria(p.tracker.name)} onClick={p.onOpen}>
       <span className="tc-title grow">
-        <span className="tc-name">{p.tracker.name}<SharedTag item={p.tracker} /></span>
+        <span className="tc-name">{p.tracker.name}<SharedTag item={p.tracker} shared={p.tracker.id in sharedPeople} /></span>
         <span className="tc-last">{lastLabelFor(p, p.selected, p.now)}</span>
         <span className="swatches" aria-hidden="true">{p.vars.map((v) => <span key={v.id} className="swatch" style={{ background: p.colorOf(v.id) }} />)}</span>
         <span className="hint">{sv.trackers.varSummary(p.vars.length)}</span>

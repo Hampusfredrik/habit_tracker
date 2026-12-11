@@ -125,9 +125,9 @@ class FakeServer {
         s.shareRows = s.shareRows.filter((x) => !(x.id === id && (member(x.household_id) || x.user_id === userId)));
       },
       async sendFeedback() {},
-      async routinePeople(me) {
-        const visible = s.shareRows.filter((x) => x.routine_id && (member(x.household_id) || x.user_id === userId));
-        return peopleFromShares(visible.map((x) => ({ ...x, routine_id: x.routine_id! })), me);
+      async sharedPeople(me) {
+        const visible = s.shareRows.filter((x) => member(x.household_id) || x.user_id === userId);
+        return peopleFromShares(visible, me);
       },
     };
   }

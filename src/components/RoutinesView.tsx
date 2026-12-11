@@ -5,8 +5,8 @@ import { SharedTag } from './SharedInSheet';
 import { dayKey, isSameDay } from '../lib/dates';
 import { byFirstTime, isDone, isPausedOn, planned, scheduleLabel, slotsOf, streak, timesFor } from '../lib/routines';
 import { setSlot, useOthersDone } from '../data/routines';
-import { nameFor, useContacts, type Contact } from '../sync/contacts';
-import { useRoutinePeople } from '../sync/controller';
+import { personName, useContacts, type Contact } from '../sync/contacts';
+import { useSharedPeople } from '../sync/controller';
 import type { Person } from '../sync/remote';
 import { CheckIcon, ClockIcon, MinusIcon, ChevronDownIcon } from './Icons';
 
@@ -38,7 +38,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
   const toggle = (r: Routine, slot: number, on: boolean) => void setSlot(r.id, day, slot, on);
   // Routines with one check each: how the others are doing on this day.
   const othersDone = useOthersDone();
-  const people = useRoutinePeople();
+  const people = useSharedPeople();
   const contacts = useContacts();
   const othersFor = (r: Routine) => (r.check_mode === 'each' ? people[r.id] ?? [] : []);
   const others_ = (r: Routine) => <OthersLine r={r} people={othersFor(r)} done={othersDone?.get(r.id)} selected={selected} contacts={contacts} />;
@@ -217,10 +217,6 @@ function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit, other
 }
 
 /** "anna.svensson@…" → "Anna". */
-export function displayName(email: string | null): string {
-  const first = (email ?? '').split('@')[0].split(/[._+-]/)[0];
-  return first ? first[0].toUpperCase() + first.slice(1) : sv.routines.someone;
-}
 
 /** Under a routine with one check each: whether the others have done it on this day. */
 function OthersLine({ r, people, done, selected, contacts }: { r: Routine; people: Person[]; done?: Map<string, Set<string>>; selected: Date; contacts: Contact[] }) {
@@ -229,7 +225,7 @@ function OthersLine({ r, people, done, selected, contacts }: { r: Routine; peopl
     <span className="row-others">
       {people.map((p) => {
         const n = slotsOf(r, done?.get(p.userId) ?? EMPTY, selected).filter(Boolean).length;
-        const name = nameFor(contacts, p.email) ?? displayName(p.email);
+        const name = personName(contacts, p.email);
         return (
           <span key={p.userId} className={'other' + (n >= r.target ? ' on' : '')}>
             <span className={'dot' + (n >= r.target ? ' done' : '')} aria-hidden="true" />

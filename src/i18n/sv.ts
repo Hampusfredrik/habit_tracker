@@ -84,6 +84,9 @@ export const sv = {
     varSummary: (n: number) => `${n} variabler · tryck för att logga`,
     openAria: (name: string) => `Öppna ${name} för att logga`,
     editAria: (name: string) => `Redigera ${name}`,
+    you: 'Du',
+    laneAria: (who: string, n: number, from?: string, to?: string) =>
+      `${who}: ${n} ${n === 1 ? 'post' : 'poster'}${n && from && to ? `, från ${from} till ${to}` : ''}`,
     timelineAria: (n: number, from?: string, to?: string) =>
       `${n} poster på en 24-timmarslinje${n && from && to ? `, från ${from} till ${to}` : ''}`,
     when: 'När',
@@ -263,8 +266,8 @@ export const sv = {
     rangeAria: 'Tidsperiod',
     ranges: { 7: 'Vecka', 30: 'Månad', 90: '3 månader' } as Record<number, string>,
     rangeLabel: (n: number) => `senaste ${n} dagarna`,
-    overallDone: (done: number, planned: number) => `${done} av ${planned} planerade dagar klara`,
-    allRoutines: (range: string) => `Alla rutiner, ${range}`,
+    overallDone: (done: number, planned: number) => `${done} av ${planned} klara`,
+    allRoutines: (range: string) => `Varje rutin och planerad dag räknas för sig, ${range}`,
     days: (planned: number) => `/ ${planned} ${planned === 1 ? 'dag' : 'dagar'}`,
     gridAria: (name: string, done: number, planned: number) => `${name}: helt klar ${done} av ${planned} planerade dagar`,
     paused: 'Pausad',

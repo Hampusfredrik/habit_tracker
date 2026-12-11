@@ -67,7 +67,7 @@ export interface SyncState {
   sharedKeys?: Record<string, string>;
   /** What others share with you, as of the last sync. */
   shared?: SharedIn[];
-  /** Per shared routine, the other people in it (to show their checks). */
+  /** Per shared routine or tracker, the other people in it (to show their checks and entries). */
   people?: Record<string, Person[]>;
   lastSyncedAt: string | null;
 }
@@ -301,7 +301,7 @@ export async function syncOnce(d: HabitDB, remote: Remote, state: SyncState, now
   await claimLocalRows(d, state);
   const pushed = await push(d, remote, state);
   const pulled = await pull(d, remote, state, access);
-  const people = await remote.routinePeople(state.userId);
+  const people = await remote.sharedPeople(state.userId);
   const next: SyncState = { ...state, shared: access.shared, people, lastSyncedAt: now.toISOString() };
   await saveState(d, next);
   return { pushed, pulled };

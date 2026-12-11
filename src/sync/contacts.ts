@@ -4,6 +4,7 @@
 // and a removal is kept as deleted so it reaches your other phones.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
+import { sv } from '../i18n/sv';
 
 export const CONTACTS_KEY = 'shareContacts';
 
@@ -128,4 +129,12 @@ export function nameFor(contacts: Contact[], email: string | null | undefined): 
   if (!email) return null;
   const c = contacts.find((x) => x.email === clean(email) && !x.deleted);
   return c?.name.trim() || null;
+}
+
+/** What to call someone: the saved name, else the first part of their email ("anna.s@…" → "Anna"). */
+export function personName(contacts: Contact[], email: string | null | undefined): string {
+  const saved = nameFor(contacts, email);
+  if (saved) return saved;
+  const first = (email ?? '').split('@')[0].split(/[._+-]/)[0];
+  return first ? first[0].toUpperCase() + first.slice(1) : sv.routines.someone;
 }
