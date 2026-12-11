@@ -307,6 +307,17 @@ export async function syncOnce(d: HabitDB, remote: Remote, state: SyncState, now
   return { pushed, pulled };
 }
 
+/**
+ * A change the server announced (Realtime): is it something this phone doesn't
+ * have yet? Our own uploads come back as announcements too; those are skipped.
+ */
+export async function isNews(d: HabitDB, remoteTable: string, row: { id?: unknown; updated_at?: unknown } | null | undefined): Promise<boolean> {
+  const t = TABLES.find((x) => x.remote === remoteTable);
+  if (!t || !row?.id) return true;
+  const local = (await d.table(t.local).get(String(row.id))) as { updated_at?: string } | undefined;
+  return !local || local.updated_at !== normTime(row.updated_at);
+}
+
 /** Count rows waiting to be uploaded. */
 export async function dirtyCount(d: HabitDB): Promise<number> {
   let n = 0;

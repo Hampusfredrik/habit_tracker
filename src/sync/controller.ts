@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { db } from '../db';
 import { newId } from '../data/routines';
 import { syncConfig } from './config';
-import { dirtyCount, ensureHousehold, forgetSync, loadState, syncOnce, type SyncState } from './engine';
+import { dirtyCount, ensureHousehold, forgetSync, isNews, loadState, syncOnce, TABLES, type SyncState } from './engine';
 import type { Person, Remote, Share, SharedIn, ShareKind } from './remote';
 import { getClient, signIn as sbSignIn, supabaseRemote, type SignInError, type SupabaseClient } from './supabase';
 
@@ -24,6 +24,8 @@ export interface SyncStatus {
 }
 
 const EDIT_DEBOUNCE_MS = 2000;
+/** Changes announced by the server usually come in a burst (one per row): sync once after it. */
+const LIVE_DEBOUNCE_MS = 400;
 
 let status: SyncStatus = {
   configured: syncConfig() !== null,
@@ -115,6 +117,7 @@ export async function startSync(): Promise<void> {
     if (changed) state = null;
     set({ email, ready: true });
     if (uid && changed) void syncNow();
+    if (changed) listen(uid);
   };
   const { data } = await client.auth.getSession();
   onSession(data.session?.user.id ?? null, data.session?.user.email ?? null);
@@ -135,6 +138,36 @@ export async function startSync(): Promise<void> {
       editTimer = window.setTimeout(() => void syncNow(), EDIT_DEBOUNCE_MS);
     },
   });
+}
+
+// ---- Live updates -----------------------------------------------------------
+// Supabase Realtime announces changes to the synced tables (Postgres Changes,
+// which only sends a user the rows their row-level security lets them read).
+// An announcement just starts a sync; the sync engine does the merging.
+// https://supabase.com/docs/guides/realtime/postgres-changes
+
+let channel: ReturnType<SupabaseClient['channel']> | null = null;
+let liveTimer: number | undefined;
+
+function listen(uid: string | null): void {
+  if (!client) return;
+  if (channel) {
+    void client.removeChannel(channel);
+    channel = null;
+  }
+  if (!uid) return;
+  let ch = client.channel(`habit-live-${uid}`);
+  for (const t of TABLES) {
+    ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t.remote }, (payload) => {
+      const row = (payload.new && Object.keys(payload.new).length ? payload.new : null) as { id?: unknown; updated_at?: unknown } | null;
+      void isNews(db, t.remote, row).then((news) => {
+        if (!news || !userId) return;
+        window.clearTimeout(liveTimer);
+        liveTimer = window.setTimeout(() => void syncNow(), LIVE_DEBOUNCE_MS);
+      });
+    });
+  }
+  channel = ch.subscribe();
 }
 
 export async function signIn(email: string, password: string): Promise<SignInError | null> {

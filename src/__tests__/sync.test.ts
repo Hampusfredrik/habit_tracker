@@ -3,7 +3,7 @@ import { HabitDB } from '../db';
 import { checkId, deleteRoutine, loadDoneSlots, loadOthersDone, saveRoutine, setSlot } from '../data/routines';
 import { addEntry, saveTracker, updateEntry } from '../data/trackers';
 import { isSharedIn, loadAccount } from '../data/account';
-import { dirtyCount, ensureHousehold, loadState, PULL_PAGE, syncOnce, TABLES, type SyncState } from '../sync/engine';
+import { dirtyCount, ensureHousehold, isNews, loadState, PULL_PAGE, syncOnce, TABLES, type SyncState } from '../sync/engine';
 import type { Cursor, Remote, RemoteTable, Row, ShareKind } from '../sync/remote';
 import { syncConfig } from '../sync/config';
 import { peopleFromShares } from '../sync/supabase';
@@ -440,6 +440,19 @@ describe('sync engine', () => {
     expect(server.rows('habit_routines').find((r) => r.id === synced)?.household_id).toBe(sb.state.householdId);
     expect((await b.routines.get(own))?.household_id).toBe(sd.state.householdId);
     expect(server.rows('habit_routines').find((r) => r.id === own)?.household_id).toBe(sd.state.householdId);
+  });
+
+  it('live updates: only announcements of something this phone lacks start a sync', async () => {
+    const { server, a, sa, b, sb, tid, v } = await sharedTrackerSetup();
+    const eid = await addEntry(tid, new Date(2026, 11, 11, 7), { [v.id]: 100 }, null, b);
+    await run(b, sb);
+    const row = server.rows('habit_entries').find((r) => r.id === eid)!;
+    expect(await isNews(b, 'habit_entries', row)).toBe(false); // B's own upload coming back
+    expect(await isNews(a, 'habit_entries', row)).toBe(true); // new for A
+    await run(a, sa);
+    expect(await isNews(a, 'habit_entries', row)).toBe(false);
+    expect(await isNews(a, 'habit_entries', { ...row, updated_at: '2030-01-01T00:00:00+00:00' })).toBe(true);
+    expect(await isNews(a, 'habit_entries', null)).toBe(true); // a delete: no row to compare, just sync
   });
 
   it('is off unless all three build variables are set', () => {
