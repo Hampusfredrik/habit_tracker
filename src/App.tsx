@@ -23,6 +23,7 @@ import { OverviewScreen } from './components/OverviewScreen';
 import { ExportSheet } from './components/ExportSheet';
 import { FULL_CARD_MAX } from './components/TrackersView';
 import { TabBar } from './components/TabBar';
+import { startSync } from './sync/controller';
 
 function useSystemDark(): boolean {
   const q = '(prefers-color-scheme: dark)';
@@ -115,6 +116,11 @@ export default function App() {
     setTheme(t);
     saveThemePref(t);
   };
+
+  // Sync (only if configured at build time; otherwise no network calls).
+  useEffect(() => {
+    void startSync();
+  }, []);
 
   // First run: open the database and ask for persistent storage.
   useEffect(() => {

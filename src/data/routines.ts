@@ -78,8 +78,23 @@ export async function deleteRoutine(id: string, d: HabitDB = db): Promise<void> 
   await d.routines.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
 }
 
+/**
+ * Id of a routine check, derived from routine, day and slot (a name-based UUID,
+ * RFC 9562 version 5 layout, SHA-1). Two phones checking the same slot then
+ * write the same row, and sync keeps the newest change instead of a duplicate.
+ */
+export async function checkId(routineId: string, day: string, slot: number): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`habit-check|${routineId}|${day}|${slot}`))).slice(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const h = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 /** Mark one slot of a routine on a day as done or not done. */
 export async function setSlot(routineId: string, day: string, slot: number, done: boolean, d: HabitDB = db): Promise<void> {
+  // Computed before the transaction: Dexie transactions end at a non-Dexie await.
+  const id = await checkId(routineId, day, slot);
   await d.transaction('rw', d.routineChecks, async () => {
     const existing = await d.routineChecks.where('[routine_id+day+slot]').equals([routineId, day, slot]).first();
     const t = nowIso();
@@ -87,7 +102,7 @@ export async function setSlot(routineId: string, day: string, slot: number, done
       await d.routineChecks.update(existing.id, { done, deleted_at: null, updated_at: t, dirty: 1 });
     } else if (done) {
       await d.routineChecks.add({
-        id: newId(), routine_id: routineId, day, slot, done: true,
+        id, routine_id: routineId, day, slot, done: true,
         household_id: null, updated_at: t, deleted_at: null, dirty: 1,
       });
     }

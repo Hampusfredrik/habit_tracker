@@ -1,0 +1,88 @@
+// Supabase implementation of Remote, plus sign-in with email and password.
+// supabase-js is imported lazily, so the app only loads it when sync is on.
+// Docs: https://supabase.com/docs/reference/javascript/introduction
+
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import type { SyncConfig } from './config';
+import type { Cursor, Invite, Member, Remote, RemoteTable, Row } from './remote';
+
+let clientPromise: Promise<SupabaseClient> | null = null;
+
+export function getClient(cfg: SyncConfig): Promise<SupabaseClient> {
+  clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) =>
+    createClient(cfg.url, cfg.key, {
+      // The session is kept in this app's own storage (the Home Screen app's on iPhone).
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'habit-auth' },
+    }),
+  );
+  return clientPromise;
+}
+
+function fail(error: { message: string } | null): void {
+  if (error) throw new Error(error.message);
+}
+
+export function supabaseRemote(sb: SupabaseClient): Remote {
+  return {
+    async upsert(table: RemoteTable, rows: Row[]) {
+      const { error } = await sb.from(table).upsert(rows, { onConflict: 'id' });
+      fail(error);
+    },
+    async pull(table: RemoteTable, householdId: string, after: Cursor | null, limit: number) {
+      let q = sb.from(table).select('*').eq('household_id', householdId);
+      if (after) {
+        // Keyset paging on (server_updated_at, id): rows written in one
+        // transaction share a server time, so the id breaks ties.
+        const ts = JSON.stringify(after.ts);
+        q = q.or(`server_updated_at.gt.${ts},and(server_updated_at.eq.${ts},id.gt.${after.id})`);
+      }
+      const { data, error } = await q.order('server_updated_at').order('id').limit(limit);
+      fail(error);
+      return (data ?? []) as Row[];
+    },
+    async myHouseholds() {
+      const { data, error } = await sb.rpc('habit_accept_invites');
+      fail(error);
+      return ((data ?? []) as unknown[]).map(String);
+    },
+    async createHousehold(id: string) {
+      const { error } = await sb.rpc('habit_create_household', { hid: id });
+      fail(error);
+    },
+    async members(householdId: string) {
+      const { data, error } = await sb.from('habit_members').select('user_id,email,role').eq('household_id', householdId).order('created_at');
+      fail(error);
+      return (data ?? []) as Member[];
+    },
+    async invites(householdId: string) {
+      const { data, error } = await sb.from('habit_invites').select('id,email,accepted_at').eq('household_id', householdId).is('accepted_at', null).order('created_at');
+      fail(error);
+      return (data ?? []) as Invite[];
+    },
+    async invite(householdId: string, email: string) {
+      const { data: u } = await sb.auth.getUser();
+      const { error } = await sb.from('habit_invites').insert({ household_id: householdId, email: email.trim().toLowerCase(), created_by: u.user?.id });
+      fail(error);
+    },
+    async withdrawInvite(id: string) {
+      const { error } = await sb.from('habit_invites').delete().eq('id', id);
+      fail(error);
+    },
+  };
+}
+
+export type SignInError = 'credentials' | 'network' | 'other';
+
+export async function signIn(sb: SupabaseClient, email: string, password: string): Promise<SignInError | null> {
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+    if (!error) return null;
+    // https://supabase.com/docs/guides/auth/debugging/error-codes
+    if (error.code === 'invalid_credentials' || error.status === 400) return 'credentials';
+    return 'other';
+  } catch {
+    return 'network';
+  }
+}
+
+export type { Session, SupabaseClient };
