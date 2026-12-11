@@ -7,6 +7,8 @@ import { deleteRoutine, saveRoutine, type RoutineDraft } from '../data/routines'
 import { MinusIcon, SmallPlusIcon } from './Icons';
 import { KindPicker, type Kind } from './KindPicker';
 import { ShareSection, shareAfterSave } from './ShareSection';
+import { ReminderSection, reminderAfterSave } from './ReminderSection';
+import { defaultReminderTime } from '../push/push';
 
 type Draft = RoutineDraft & { timeOn: boolean; timeList: string[]; overrides: TimeOverride[] };
 
@@ -51,6 +53,7 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<CheckMode>(routine?.check_mode ?? 'shared');
   const [pending, setPending] = useState<string[]>([]);
+  const [reminderAt, setReminderAt] = useState<string | null>(null);
   const editing = !!routine;
   const valid = d.name.trim().length > 0 && d.days.length > 0;
 
@@ -79,7 +82,10 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
       const id = await saveRoutine(draft, today, routine?.id);
       onSaved?.(id, !editing);
       onClose();
-      void shareAfterSave('routine', id, pending, onToast);
+      void (async () => {
+        await shareAfterSave('routine', id, pending, onToast);
+        if (!editing) await reminderAfterSave(id, reminderAt, onToast);
+      })();
     } finally {
       setBusy(false);
     }
@@ -229,6 +235,9 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
             </div>
           </div>
         )}
+
+        <ReminderSection routineId={routine?.id} defaultTime={defaultReminderTime(d.timeOn ? d.timeList : null)}
+          pending={reminderAt} onPending={setReminderAt} />
 
         <ShareSection kind="routine" itemId={routine?.id} pending={pending} onPending={setPending} mode={mode} onMode={setMode} />
 

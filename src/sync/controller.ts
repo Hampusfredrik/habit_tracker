@@ -118,6 +118,8 @@ export async function startSync(): Promise<void> {
     set({ email, ready: true });
     if (uid && changed) void syncNow();
     if (changed) listen(uid);
+    // Keep this phone's push subscription (and time zone) current for reminders.
+    if (uid && changed) void import('../push/push').then((m) => m.refreshDevice());
   };
   const { data } = await client.auth.getSession();
   onSession(data.session?.user.id ?? null, data.session?.user.email ?? null);
@@ -178,10 +180,17 @@ export async function signIn(email: string, password: string): Promise<SignInErr
 /** Sign out. The data stays on this phone; it just stops syncing. */
 export async function signOut(): Promise<void> {
   if (!client) return;
+  // While still signed in: this phone should stop getting the account's reminders.
+  await (await import('../push/push')).forgetDevice();
   await client.auth.signOut();
   await forgetSync(db);
   state = null;
   set({ email: null, lastSyncedAt: null, householdId: null, error: null, errorText: null });
+}
+
+/** The signed-in client, for reminders (push). */
+export function pushContext(): { client: SupabaseClient; userId: string } | null {
+  return client && userId ? { client, userId } : null;
 }
 
 export function getRemote(): Remote | null {

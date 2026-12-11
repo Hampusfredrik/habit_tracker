@@ -43,6 +43,8 @@ export default defineConfig({
         // Precache everything needed to start offline, fonts included.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: `${BASE}index.html`,
+        // Push notifications for reminders (public/push-sw.js).
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

@@ -350,4 +350,17 @@ export const sv = {
     leaveFailed: 'Det gick inte. Försök igen när du är online.',
     close: 'Stäng',
   },
+  reminder: {
+    title: 'Påminn mig',
+    body: 'En notis vid tiden du väljer, om vanan inte är avbockad än. Bara du får den.',
+    time: 'Tid',
+    signInFirst: 'Logga in under Inställningar för att få påminnelser.',
+    install: 'På iPhone fungerar notiser bara när appen är tillagd på hemskärmen. Lägg till den där och öppna den därifrån.',
+    unsupported: 'Den här webbläsaren kan inte visa notiser.',
+    denied: 'Notiser är avstängda för appen. Slå på dem i telefonens inställningar.',
+    offline: 'Du behöver vara uppkopplad för att ändra påminnelsen.',
+    failed: 'Det gick inte att spara påminnelsen. Försök igen.',
+    loading: 'Hämtar …',
+    savedNew: (time: string) => `Påminnelse kl. ${time}.`,
+  },
 } as const;

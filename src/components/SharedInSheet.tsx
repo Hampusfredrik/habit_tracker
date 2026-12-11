@@ -2,10 +2,12 @@ import { useEffect, useId, useState } from 'react';
 import { sv } from '../i18n/sv';
 import { unshare, useSharedIn } from '../sync/controller';
 import { isSharedIn, useAccount } from '../data/account';
+import { ReminderSection } from './ReminderSection';
+import { defaultReminderTime } from '../push/push';
 
 interface Props {
   kind: 'routine' | 'tracker';
-  item: { id: string; name: string; check_mode?: 'shared' | 'each' };
+  item: { id: string; name: string; check_mode?: 'shared' | 'each'; times?: string[] | null };
   onClose: () => void;
 }
 
@@ -55,6 +57,7 @@ export function SharedInSheet({ kind, item, onClose }: Props) {
             </span>
           )}
         </div>
+        {kind === 'routine' && <ReminderSection routineId={item.id} defaultTime={defaultReminderTime(item.times)} />}
         {share && (
           <>
             <button type="button" className="btn-danger-link" disabled={busy} onClick={() => void leave()}>
