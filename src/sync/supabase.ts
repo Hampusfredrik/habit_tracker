@@ -123,6 +123,7 @@ export function peopleFromShares(rows: ShareRow[], me: string): Record<string, P
     if (p.userId !== me && !list.some((x) => x.userId === p.userId)) list.push(p);
   };
   for (const r of rows) {
+    out[r.routine_id] ??= []; // shared, even if nobody has signed in to take it yet
     if (r.user_id === me) add(r.routine_id, { userId: r.created_by, email: r.from_email });
     else if (r.user_id) add(r.routine_id, { userId: r.user_id, email: r.email });
   }

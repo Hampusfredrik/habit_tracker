@@ -3,6 +3,7 @@ import { sv } from '../i18n/sv';
 import { nameFor, useContacts } from '../sync/contacts';
 import { unshare, useSharedIn } from '../sync/controller';
 import { isSharedIn, useAccount } from '../data/account';
+import { SharedIcon } from './Icons';
 import { ReminderSection } from './ReminderSection';
 
 interface Props {
@@ -74,7 +75,13 @@ export function SharedInSheet({ kind, item, onClose }: Props) {
 }
 
 /** Small "Delad" next to the name of something shared with you. */
-export function SharedTag({ item }: { item: { household_id: string | null } }) {
+/** A small people symbol after the name of something shared: with you, or by you (`shared`). */
+export function SharedTag({ item, shared = false }: { item: { household_id: string | null }; shared?: boolean }) {
   const account = useAccount();
-  return isSharedIn(item, account) ? <span className="shared-tag"> · {sv.share.active}</span> : null;
+  if (!shared && !isSharedIn(item, account)) return null;
+  return (
+    <span className="shared-tag" role="img" aria-label={sv.share.active} title={sv.share.active}>
+      <SharedIcon />
+    </span>
+  );
 }

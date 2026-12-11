@@ -57,7 +57,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
 
       <div className="stack">
         {active.map((r) => (
-          <RoutineRow key={r.id} r={r} times={timesFor(r, selected)} slots={slotsOf(r, slotsFor(r), selected)} streakN={streak(r, slotsFor(r), selected)}
+          <RoutineRow key={r.id} shared={r.id in people} r={r} times={timesFor(r, selected)} slots={slotsOf(r, slotsFor(r), selected)} streakN={streak(r, slotsFor(r), selected)}
             isToday={isToday} onToggle={toggle} onEdit={onEdit} others={others_(r)} />
         ))}
         {plannedList.length === 0 && <div className="card note">{sv.routines.nothingPlanned}</div>}
@@ -98,7 +98,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
                       </button>
                       <button type="button" className="row-open finished" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
                         <span className="row-text">
-                          <span><span className="row-name struck">{r.name}</span><SharedTag item={r} /></span>
+                          <span><span className="row-name struck">{r.name}</span><SharedTag item={r} shared={r.id in people} /></span>
                           {others_(r)}
                         </span>
                         {n > 0 && <span className="streak on">{sv.routines.streak(n)}</span>}
@@ -118,7 +118,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
           <h2 className="h2">{sv.routines.notPlanned}</h2>
           {others.map((r) => (
             <button type="button" key={r.id} className="other-row" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
-              <span className="other-name">{r.name}<SharedTag item={r} /></span>
+              <span className="other-name">{r.name}<SharedTag item={r} shared={r.id in people} /></span>
               <span className="other-sched">{isPausedOn(r, day) ? sv.routines.paused : scheduleLabel(r.days)}</span>
             </button>
           ))}
@@ -153,9 +153,10 @@ interface RowProps {
   onToggle: (r: Routine, slot: number, on: boolean) => void;
   onEdit: (r: Routine) => void;
   others?: ReactNode;
+  shared?: boolean;
 }
 
-function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit, others }: RowProps) {
+function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit, others, shared }: RowProps) {
   const c = slots.filter(Boolean).length;
   const done = c >= r.target;
   const multi = r.target > 1;
@@ -180,7 +181,7 @@ function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit, other
         </button>
         <button type="button" className="row-open" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
           <span className="row-text">
-            <span className="row-name">{r.name}<SharedTag item={r} /></span>
+            <span className="row-name">{r.name}<SharedTag item={r} shared={shared} /></span>
             <span className="row-sub">
               {!multi && times && (
                 <>
