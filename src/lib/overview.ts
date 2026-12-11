@@ -17,12 +17,23 @@ export function rangeDays(today: Date, r: number): Date[] {
   return out;
 }
 
-/** "45 min", "3 h 15 min", "–" for no value. */
+/** A length of time in minutes, never in days: "45 min", "50 h 5 min". For totals. */
+export function fmtMinutes(min: number): string {
+  if (!Number.isFinite(min)) return '–';
+  const m = Math.round(min);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+/** How long between things: "45 min", "3 h 15 min", "1,5 dagar", "4 dagar", "–" for no value. */
 export function fmtGap(min: number): string {
   if (!Number.isFinite(min)) return '–';
   const m = Math.round(min);
   if (m < 60) return `${m} min`;
-  return `${Math.floor(m / 60)} h ${m % 60} min`;
+  if (m < 24 * 60) return `${Math.floor(m / 60)} h ${m % 60} min`;
+  // A day or more: in days, with one decimal below 10 days.
+  const days = m / (24 * 60);
+  const shown = days < 10 ? Math.round(days * 10) / 10 : Math.round(days);
+  return `${String(shown).replace('.', ',')} ${shown === 1 ? 'dag' : 'dagar'}`;
 }
 
 /** Mean minutes between consecutive times (sorted ascending); NaN for fewer than two. */

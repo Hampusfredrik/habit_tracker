@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WEEKDAY_LETTERS, addDays, dayKey, formatLongDate, formatTime, lastSevenDays, weekdayIndex, capitalize, formatWeekday } from '../lib/dates';
+import { WEEKDAY_LETTERS, daysBetween, weekWindow, addDays, dayKey, formatLongDate, formatTime, lastSevenDays, weekdayIndex, capitalize, formatWeekday } from '../lib/dates';
 
 describe('dates (sv-SE, Monday-first)', () => {
   const tue = new Date(2026, 11, 8, 21, 48); // Tuesday 8 December 2026
@@ -40,5 +40,22 @@ describe('dates (sv-SE, Monday-first)', () => {
     const d = addDays(new Date(2026, 2, 28), 1);
     expect(d.getHours()).toBe(0);
     expect(dayKey(d)).toBe('2026-03-29');
+  });
+});
+
+describe('weekWindow', () => {
+  const today = new Date(2026, 11, 11); // Friday
+  it('is the last 7 days while the selected day is in them', () => {
+    const w = weekWindow(today, new Date(2026, 11, 8));
+    expect(w.map(dayKey)).toEqual(lastSevenDays(today).map(dayKey));
+  });
+  it('moves back a whole block of 7 days for older days', () => {
+    const w = weekWindow(today, new Date(2026, 11, 4));
+    expect(dayKey(w[0])).toBe('2026-11-28');
+    expect(dayKey(w[6])).toBe('2026-12-04');
+    expect(dayKey(weekWindow(today, new Date(2026, 10, 27))[6])).toBe('2026-11-27');
+  });
+  it('counts whole days across a DST change', () => {
+    expect(daysBetween(new Date(2026, 2, 28), new Date(2026, 2, 30))).toBe(2);
   });
 });

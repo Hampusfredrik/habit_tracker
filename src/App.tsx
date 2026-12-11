@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { sv } from './i18n/sv';
 import { requestPersistence } from './db';
 import type { Routine, Tracker } from './db';
-import { dayKey, formatLongDate, lastSevenDays, startOfDay } from './lib/dates';
+import { dayKey, formatLongDate, startOfDay, weekWindow } from './lib/dates';
 import { useEntries, useTimers, useTrackers, useVariables } from './data/trackers';
 import { useNow } from './lib/useNow';
 import { TrackersView } from './components/TrackersView';
@@ -16,6 +16,7 @@ import { RoutinesView } from './components/RoutinesView';
 import { RoutineSheet } from './components/RoutineSheet';
 import { DEFAULT_TAB, hashForTab, tabFromHash, type Tab } from './lib/nav';
 import { loadThemePref, resolveDark, saveThemePref, type ThemePref } from './lib/theme';
+import { hideToast, showToast, useToast } from './lib/toast';
 import { DayHeader } from './components/DayHeader';
 import { EmptyState } from './components/EmptyState';
 import { SettingsScreen } from './components/SettingsScreen';
@@ -65,7 +66,8 @@ export default function App() {
   const dark = resolveDark(theme, systemDark);
   const today = useToday();
   const [selected, setSelected] = useState<Date>(today);
-  const [toast, setToast] = useState<string | null>(null);
+  const toast = useToast();
+  const setToast = (msg: string) => showToast(msg);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const routines = useRoutines();
   const doneSlots = useDoneSlots();
@@ -143,12 +145,6 @@ export default function App() {
     setSelected((s) => (s > today ? today : s));
   }, [today]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), 2600);
-    return () => window.clearTimeout(id);
-  }, [toast]);
-
   // A tracker screen whose tracker was deleted closes itself.
   useEffect(() => {
     if (openTracker && trackers && !trackers.some((t) => t.id === openTracker)) setOpenTracker(null);
@@ -160,7 +156,7 @@ export default function App() {
   // Week strip dots: days where every planned routine was done.
   const doneDays = new Set<string>();
   if (routines && doneSlots) {
-    for (const d of lastSevenDays(today)) {
+    for (const d of weekWindow(today, selected)) {
       const p = routines.filter((r) => planned(r, d));
       if (p.length && p.every((r) => isDone(r, doneSlots.get(r.id) ?? new Set(), d))) doneDays.add(dayKey(d));
     }
@@ -283,8 +279,13 @@ export default function App() {
         />
       )}
       {toast && (
-        <div className="toast" role="status">
-          {toast}
+        <div className="toast" role="status" key={toast.id}>
+          <span>{toast.text}</span>
+          {toast.action && (
+            <button type="button" className="toast-action" onClick={() => { const a = toast.action!; hideToast(); void a.run(); }}>
+              {toast.action.label}
+            </button>
+          )}
         </div>
       )}
     </div>

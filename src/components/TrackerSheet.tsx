@@ -2,7 +2,8 @@ import { useEffect, useId, useState } from 'react';
 import type { Tracker, Variable, VariableType } from '../db';
 import { sv } from '../i18n/sv';
 import { MAX_VARIABLES, VARIABLE_TYPES, variableColors } from '../lib/trackers';
-import { deleteTracker, saveTracker, type VariableDraft } from '../data/trackers';
+import { deleteTracker, restoreTracker, saveTracker, type VariableDraft } from '../data/trackers';
+import { showToast } from '../lib/toast';
 import { ChevronDownIcon, CloseIcon, SmallPlusIcon, SlidersIcon } from './Icons';
 import { Switch } from './RoutineSheet';
 import { ShareSection, shareAfterSave } from './ShareSection';
@@ -67,9 +68,13 @@ export function TrackerSheet({ tracker, variables, dark, initialName = '', onClo
       <div className="scrim" onClick={onClose} />
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={`${ids}-title`}>
         <div className="grabber" aria-hidden="true" />
+        {/* Cancel and save at the top too, so saving never needs a scroll to the bottom. */}
+        <div className="sheet-bar">
+          <button type="button" className="link-btn" onClick={onClose}>{sv.sheet.cancel}</button>
+          <button type="button" className="link-btn strong" disabled={!valid || busy} onClick={save}>{editing ? sv.sheet.save : sv.sheet.add}</button>
+        </div>
         <div className="sheet-head">
           <h2 id={`${ids}-title`} className="sheet-title">{editing ? sv.trackerSheet.editTracker : sv.trackerSheet.newTracker}</h2>
-          <button type="button" className="link-btn" onClick={onClose}>{sv.sheet.cancel}</button>
         </div>
 
         <div className="field">
@@ -155,8 +160,10 @@ export function TrackerSheet({ tracker, variables, dark, initialName = '', onClo
         {editing && (
           <button type="button" className="btn-danger-link" onClick={async () => {
             if (!confirmDelete) return setConfirmDelete(true);
-            await deleteTracker(tracker!.id);
+            const t = tracker!;
+            await deleteTracker(t.id);
             onClose();
+            showToast(sv.undo.deleted(t.name), { label: sv.undo.undo, run: () => restoreTracker(t.id) });
           }}>
             {confirmDelete ? sv.sheet.confirmDelete : sv.trackerSheet.deleteTracker}
           </button>

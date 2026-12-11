@@ -29,7 +29,10 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
   const active = plannedList.filter((r) => !isDone(r, slotsFor(r), selected));
   const finished = plannedList.filter((r) => isDone(r, slotsFor(r), selected));
   const others = routines.filter((r) => !planned(r, selected));
-  const pct = plannedList.length ? Math.round((finished.length / plannedList.length) * 100) : 0;
+  // The bar counts check-offs, so a routine done 1 of 2 times shows as progress.
+  const slotsPlanned = plannedList.reduce((a, r) => a + r.target, 0);
+  const slotsDone = plannedList.reduce((a, r) => a + Math.min(r.target, slotsOf(r, slotsFor(r), selected).filter(Boolean).length), 0);
+  const pct = slotsPlanned ? Math.round((slotsDone / slotsPlanned) * 100) : 0;
 
   const toggle = (r: Routine, slot: number, on: boolean) => void setSlot(r.id, day, slot, on);
   // Routines with one check each: how the others are doing on this day.

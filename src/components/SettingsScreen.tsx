@@ -2,6 +2,7 @@ import { useId, useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AccountSection } from './AccountSection';
 import { FeedbackSection } from './FeedbackSection';
+import { useSyncStatus } from '../sync/controller';
 import { sv } from '../i18n/sv';
 import type { ThemePref } from '../lib/theme';
 import { dayKey, formatTime } from '../lib/dates';
@@ -84,10 +85,18 @@ export function SettingsScreen({ theme, onTheme, persisted }: Props) {
   };
 
   const counts = pending ? backupCounts(pending) : null;
+  // Signed in, the data is also in the account, so the texts about it differ.
+  const st = useSyncStatus();
+  const synced = st.configured && !!st.email;
 
   return (
     <>
       <h1 className="h1">{sv.tabs.settings}</h1>
+
+      <section className="section">
+        <h2 className="h2">{sv.settings.sync}</h2>
+        <AccountSection />
+      </section>
 
       <section className="section">
         <h2 className="h2">{sv.settings.appearance}</h2>
@@ -106,7 +115,7 @@ export function SettingsScreen({ theme, onTheme, persisted }: Props) {
       <section className="section">
         <h2 className="h2">{sv.settings.backup}</h2>
         <div className="card stack">
-          <span className="text">{sv.settings.backupBody}</span>
+          <span className="text">{synced ? sv.settings.backupBodySynced : sv.settings.backupBody}</span>
           {lastBackup !== undefined && (
             <span className="hint-13 strong">{lastBackup ? sv.settings.lastBackup(stamp(lastBackup)) : sv.settings.noBackup}</span>
           )}
@@ -131,16 +140,11 @@ export function SettingsScreen({ theme, onTheme, persisted }: Props) {
       <section className="section">
         <h2 className="h2">{sv.settings.data}</h2>
         <div className="card stack">
-          <span className="text">{sv.settings.dataLocal}</span>
+          <span className="text">{synced ? sv.settings.dataSynced : sv.settings.dataLocal}</span>
           {persisted !== null && (
             <span className="hint">{persisted ? sv.settings.storagePersisted : sv.settings.storageNotPersisted}</span>
           )}
         </div>
-      </section>
-
-      <section className="section">
-        <h2 className="h2">{sv.settings.sync}</h2>
-        <AccountSection />
       </section>
 
       <section className="section">

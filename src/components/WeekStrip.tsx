@@ -1,18 +1,29 @@
 import { sv } from '../i18n/sv';
-import { WEEKDAY_LETTERS, dayKey, formatLongDate, isSameDay, lastSevenDays, weekdayIndex } from '../lib/dates';
+import { ChevronLeftIcon } from './Icons';
+import { addDays, dayKey, formatLongDate, isSameDay, WEEKDAY_LETTERS, weekdayIndex, weekWindow } from '../lib/dates';
 
 interface Props {
   today: Date;
   selected: Date;
   onSelect: (d: Date) => void;
-  /** Day keys (YYYY-MM-DD) where everything planned was done; they get a dot. */
+  /** Days (YYYY-MM-DD) where everything planned was done: shown with a dot. */
   doneDays?: Set<string>;
 }
 
+/** Seven days to pick from, with arrows to go a week back (and forward again, up to today). */
 export function WeekStrip({ today, selected, onSelect, doneDays }: Props) {
+  const days = weekWindow(today, selected);
+  const atEnd = isSameDay(days[6], today);
+  const shift = (n: number) => {
+    const next = addDays(selected, n);
+    onSelect(next > today ? today : next);
+  };
   return (
     <div className="week" role="group" aria-label={sv.header.weekAria}>
-      {lastSevenDays(today).map((d) => {
+      <button type="button" className="week-arrow" aria-label={sv.header.prevWeek} onClick={() => shift(-7)}>
+        <ChevronLeftIcon />
+      </button>
+      {days.map((d) => {
         const key = dayKey(d);
         const allDone = doneDays?.has(key) ?? false;
         return (
@@ -30,6 +41,9 @@ export function WeekStrip({ today, selected, onSelect, doneDays }: Props) {
           </button>
         );
       })}
+      <button type="button" className="week-arrow next" aria-label={sv.header.nextWeek} disabled={atEnd} onClick={() => shift(7)}>
+        <ChevronLeftIcon />
+      </button>
     </div>
   );
 }

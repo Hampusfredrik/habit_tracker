@@ -6,7 +6,8 @@ import { dayKey, formatTime, isSameDay } from '../lib/dates';
 import {
   ago, binaryLabel, choicesOf, dayPercent, entryLabel, fmtDur, formatNumber, logTime, onColor, toVal, typeTag, type Val,
 } from '../lib/trackers';
-import { addEntry, deleteEntry, startTimer, stopTimer, timerKey, updateEntry, type Timers } from '../data/trackers';
+import { addEntry, deleteEntry, restoreEntry, startTimer, stopTimer, timerKey, updateEntry, type Timers } from '../data/trackers';
+import { showToast } from '../lib/toast';
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, PencilIcon, SmallPlusIcon, StopIcon, TimerIcon } from './Icons';
 
 export interface TrackerData {
@@ -70,13 +71,18 @@ export function TrackerCard(p: Props) {
   const sub = (v: Variable) => {
     const tag = typeTag(v);
     const last = lastOf(v.id);
-    const when = isToday ? (last ? sv.trackers.lastAgo(ago(Date.parse(last.at), now)) : sv.trackers.notYet) : sv.trackers.countThisDay(countOf(v.id));
+    // Today: how long ago. Another day: when that day (the count is already on the right).
+    const lastThatDay = [...day].reverse().find((e) => v.id in e.vals);
+    const when = isToday
+      ? (last ? sv.trackers.lastAgo(ago(Date.parse(last.at), now)) : sv.trackers.notYet)
+      : lastThatDay ? sv.trackers.lastAt(formatTime(new Date(lastThatDay.at))) : sv.trackers.notThatDay;
     return (tag ? `${tag} · ` : '') + when;
   };
 
   const tapVariable = async (v: Variable) => {
     if (v.type === 'count') return log({ [v.id]: true });
-    if (v.type === 'duration') {
+    // Another day: a stopwatch makes no sense, so type the minutes instead.
+    if (v.type === 'duration' && isToday) {
       const k = timerKey(tr.id, v.id);
       if (timers[k] !== undefined) await stopTimer(tr.id, v.id, Date.now());
       else await startTimer(tr.id, v.id, Date.now() - backdate * 60000);
@@ -167,7 +173,7 @@ export function TrackerCard(p: Props) {
         <span className="whens-label">{sv.trackers.when}</span>
         {WHENS.map((m) => (
           <button key={m} type="button" className="when" aria-pressed={backdate === m} aria-label={m ? sv.trackers.whenAgoAria(m) : undefined} onClick={() => setBackdate(m)}>
-            {m === 0 ? sv.trackers.whenNow : sv.trackers.whenAgo(m)}
+            {m === 0 ? (isToday ? sv.trackers.whenNow : sv.trackers.whenAt(formatTime(new Date(now)))) : sv.trackers.whenAgo(m)}
           </button>
         ))}
       </div>
@@ -236,12 +242,12 @@ export function TrackerCard(p: Props) {
             const fg = onColor(col);
             return (
               <button key={v.id} type="button" className="var-row"
-                aria-label={running ? sv.trackers.stopAria(v.label) : v.type === 'duration' ? sv.trackers.startAria(v.label) : sv.trackers.logAria(v.label)}
-                aria-expanded={v.type !== 'count' && v.type !== 'duration' ? pending?.varId === v.id : undefined}
+                aria-label={running ? sv.trackers.stopAria(v.label) : v.type === 'duration' && isToday ? sv.trackers.startAria(v.label) : sv.trackers.logAria(v.label)}
+                aria-expanded={v.type !== 'count' && !(v.type === 'duration' && isToday) ? pending?.varId === v.id : undefined}
                 style={running ? { background: col, borderColor: col, color: fg } : undefined}
                 onClick={() => void tapVariable(v)}>
                 <span className="var-icon" aria-hidden="true" style={running ? { background: 'rgba(255,255,255,0.22)', color: fg } : { background: col, color: onColor(col) }}>
-                  {running ? <StopIcon /> : v.type === 'duration' ? <TimerIcon /> : <SmallPlusIcon />}
+                  {running ? <StopIcon /> : v.type === 'duration' && isToday ? <TimerIcon /> : <SmallPlusIcon />}
                 </span>
                 <span className="var-text">
                   <span className="var-label">{v.label}</span>
@@ -257,7 +263,7 @@ export function TrackerCard(p: Props) {
       {pv && !combine && (
         <div className="pending" style={{ borderColor: p.colorOf(pv.id) }}>
           <label htmlFor={`${ids}-pending`} className="label">
-            {pv.label}{pChoices ? sv.trackers.pickOne : pv.type === 'text' ? sv.trackers.noteSuffix : sv.trackers.howMuch}
+            {pv.label}{pChoices ? sv.trackers.pickOne : pv.type === 'text' ? sv.trackers.noteSuffix : pv.type === 'duration' ? sv.trackers.minutesSuffix : sv.trackers.howMuch}
           </label>
           {pChoices ? (
             <div id={`${ids}-pending`} role="group" className="choices" style={{ gridTemplateColumns: `repeat(${Math.min(pChoices.length, 3)}, minmax(0,1fr))` }}>
@@ -349,7 +355,7 @@ export function TrackerCard(p: Props) {
                         placeholder={sv.trackers.notePlaceholder} onChange={(ev) => setEdit({ ...edit, note: ev.target.value })} />
                     </div>
                     <div className="editor-actions">
-                      <button type="button" className="btn-danger" onClick={async () => { await deleteEntry(e.id); setEdit(null); }}>{sv.trackers.delete}</button>
+                      <button type="button" className="btn-danger" onClick={async () => { await deleteEntry(e.id); setEdit(null); showToast(sv.undo.entryDeleted, { label: sv.undo.undo, run: () => restoreEntry(e.id) }); }}>{sv.trackers.delete}</button>
                       <button type="button" className="btn-secondary" onClick={() => setEdit(null)}>{sv.trackers.cancel}</button>
                       <button type="button" className="btn-primary small" onClick={() => void saveEdit(e)}>{sv.trackers.save}</button>
                     </div>

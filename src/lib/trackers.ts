@@ -138,10 +138,15 @@ export function toVal(v: Pick<Variable, 'type' | 'levels'>, raw: string | true |
   }
 }
 
-/** Display a stored value: "120 ml", "12 min", "Ja", "Mellan", "text". Empty for count. */
+/** Display a stored value: "120 ml", "12 min", "1 h 25 min", "Ja", "Mellan", "text". Empty for count. */
 export function valueLabel(v: Pick<Variable, 'type' | 'unit'>, val: Val): string {
   if (val === true || v.type === 'count') return '';
   if (typeof val === 'number') {
+    // An hour or more reads better as hours and minutes: "1 h 25 min".
+    if (v.type === 'duration' && val >= 60) {
+      const m = Math.round(val);
+      return `${Math.floor(m / 60)} h` + (m % 60 ? ` ${m % 60} ${sv.trackers.min}` : '');
+    }
     const unit = v.type === 'duration' ? sv.trackers.min : v.unit || '';
     return formatNumber(val) + (unit ? ` ${unit}` : '');
   }

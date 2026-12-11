@@ -126,6 +126,11 @@ export async function deleteRoutine(id: string, d: HabitDB = db): Promise<void> 
   await d.routines.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
 }
 
+/** Undo a delete (Ångra). */
+export async function restoreRoutine(id: string, d: HabitDB = db): Promise<void> {
+  await d.routines.update(id, { deleted_at: null, updated_at: nowIso(), dirty: 1 });
+}
+
 /**
  * Id of a routine check, derived from routine, day and slot (a name-based UUID,
  * RFC 9562 version 5 layout, SHA-1). Two phones checking the same slot then

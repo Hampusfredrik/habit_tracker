@@ -3,7 +3,7 @@ export const sv = {
   appName: 'Vanor',
 
   tabs: {
-    routines: 'Rutiner',
+    routines: 'Vanor',
     trackers: 'Trackers',
     overview: 'Översikt',
     settings: 'Inställningar',
@@ -15,18 +15,21 @@ export const sv = {
     addRoutine: 'Lägg till vana',
     addTracker: 'Ny tracker',
     weekAria: 'Välj dag',
+    yesterday: 'Igår',
+    prevWeek: 'En vecka bakåt',
+    nextWeek: 'En vecka framåt',
   },
 
   empty: {
-    routinesTitle: 'Inga rutiner än',
+    routinesTitle: 'Inga vanor än',
     routinesBody:
-      'Rutiner är vanor du planerar, till exempel att ta medicin eller gå en promenad. Välj vilka dagar och tider, och bocka av dem här. Tryck på + för att lägga till en.',
+      'Vanor är saker du planerar att göra, till exempel ta medicin eller gå en promenad. Välj dagar och tider och bocka av dem här. Tryck på + för att lägga till en.',
     trackersTitle: 'Inga trackers än',
     trackersBody:
       'Trackers loggar saker när de händer, som blöjbyten eller amningar. Tryck på + för att lägga till en.',
     overviewTitle: 'Inget att visa än',
     overviewBody:
-      'Här ser du historik och statistik för dina rutiner och trackers. Lägg till en rutin eller tracker med + under Rutiner eller Trackers.',
+      'Här ser du historik och statistik för dina vanor och trackers. Lägg till en vana eller tracker med + under Vanor eller Trackers.',
   },
 
 
@@ -76,6 +79,8 @@ export const sv = {
     lastAgo: (ago: string) => `senast ${ago}`,
     notYet: 'inte loggad än',
     countThisDay: (n: number) => `${n} den här dagen`,
+    lastAt: (time: string) => `senast kl. ${time}`,
+    notThatDay: 'inte loggad den dagen',
     varSummary: (n: number) => `${n} variabler · tryck för att logga`,
     openAria: (name: string) => `Öppna ${name} för att logga`,
     editAria: (name: string) => `Redigera ${name}`,
@@ -84,6 +89,7 @@ export const sv = {
     when: 'När',
     whenAria: 'När hände det',
     whenNow: 'Nu',
+    whenAt: (time: string) => `Kl. ${time}`,
     whenAgo: (m: number) => `−${m} min`,
     whenAgoAria: (m: number) => `${m} minuter sedan`,
     tags: { count: '', number: 'mängd', numberUnit: (u: string) => `mängd i ${u}`, duration: 'timer', binary: 'ja/nej', ordinal: 'skala', text: 'anteckning' },
@@ -125,7 +131,7 @@ export const sv = {
 
   trackerSheet: {
     kindAria: 'Typ',
-    routine: 'Rutin',
+    routine: 'Vana',
     tracker: 'Tracker',
     routineHint: 'Planerade dagar. Bocka av när det är gjort.',
     trackerHint: 'Ingen plan. Logga när det händer, så ofta du vill.',
@@ -163,6 +169,8 @@ export const sv = {
   },
 
   sheet: {
+    save: 'Spara',
+    add: 'Lägg till',
     newRoutine: 'Ny vana',
     editRoutine: 'Redigera vana',
     cancel: 'Avbryt',
@@ -200,6 +208,7 @@ export const sv = {
     data: 'Data',
     dataLocal:
       'Allt du lägger in sparas bara på den här telefonen.',
+    dataSynced: 'Allt du lägger in sparas på telefonen och synkas till ditt konto, så appen fungerar även utan nät.',
     storagePersisted: 'Lagringen är skyddad mot automatisk rensning.',
     storageNotPersisted: 'Webbläsaren kan rensa lagringen om telefonen får ont om utrymme.',
     sync: 'Synk och delning',
@@ -236,12 +245,14 @@ export const sv = {
     backup: 'Säkerhetskopia',
     backupBody:
       'Dina data finns bara på den här telefonen. Spara en säkerhetskopia då och då, till exempel i iCloud Drive, så att inget går förlorat om telefonen gör det.',
+    backupBodySynced:
+      'Allt synkas till ditt konto. En egen säkerhetskopia, till exempel i iCloud Drive, är ändå bra att ha.',
     lastBackup: (when: string) => `Senaste säkerhetskopia: ${when}`,
     noBackup: 'Ingen säkerhetskopia sparad än',
     saveBackup: 'Spara kopia',
     restore: 'Återställ…',
     restoreQuestion: (date: string, routines: number, trackers: number) =>
-      `Ersätta allt på den här telefonen med säkerhetskopian från ${date} (${routines} ${routines === 1 ? 'rutin' : 'rutiner'}, ${trackers} ${trackers === 1 ? 'tracker' : 'trackers'})?`,
+      `Ersätta allt på den här telefonen med säkerhetskopian från ${date} (${routines} ${routines === 1 ? 'vana' : 'vanor'}, ${trackers} ${trackers === 1 ? 'tracker' : 'trackers'})?`,
     restoreCancel: 'Avbryt',
     restoreConfirm: 'Ersätt data',
     restored: 'Säkerhetskopian är återställd.',
@@ -258,7 +269,7 @@ export const sv = {
     ranges: { 7: 'Vecka', 30: 'Månad', 90: '3 månader' } as Record<number, string>,
     rangeLabel: (n: number) => `senaste ${n} dagarna`,
     overallDone: (done: number, planned: number) => `${done} av ${planned} planerade dagar klara`,
-    allRoutines: (range: string) => `Alla rutiner, ${range}`,
+    allRoutines: (range: string) => `Alla vanor, ${range}`,
     days: (planned: number) => `/ ${planned} ${planned === 1 ? 'dag' : 'dagar'}`,
     gridAria: (name: string, done: number, planned: number) => `${name}: helt klar ${done} av ${planned} planerade dagar`,
     paused: 'Pausad',
@@ -349,6 +360,11 @@ export const sv = {
     leaveHint: 'Den försvinner från din telefon. Det du har loggat ligger kvar hos ägaren.',
     leaveFailed: 'Det gick inte. Försök igen när du är online.',
     close: 'Stäng',
+  },
+  undo: {
+    undo: 'Ångra',
+    deleted: (name: string) => `${name} togs bort`,
+    entryDeleted: 'Posten togs bort',
   },
   reminder: {
     title: 'Påminn mig',

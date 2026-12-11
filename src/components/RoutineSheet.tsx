@@ -3,7 +3,8 @@ import type { CheckMode, Routine, TimeOverride } from '../db';
 import { sv } from '../i18n/sv';
 import { WEEKDAY_LETTERS } from '../lib/dates';
 import { isPausedNow, ordinal, resizeTimes } from '../lib/routines';
-import { deleteRoutine, saveRoutine, type RoutineDraft } from '../data/routines';
+import { deleteRoutine, restoreRoutine, saveRoutine, type RoutineDraft } from '../data/routines';
+import { showToast } from '../lib/toast';
 import { MinusIcon, SmallPlusIcon } from './Icons';
 import { KindPicker, type Kind } from './KindPicker';
 import { ShareSection, shareAfterSave } from './ShareSection';
@@ -96,6 +97,8 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
     if (!confirmDelete) return setConfirmDelete(true);
     await deleteRoutine(routine.id);
     onClose();
+    const id = routine.id;
+    showToast(sv.undo.deleted(routine.name), { label: sv.undo.undo, run: () => restoreRoutine(id) });
   };
 
   const title = editing ? sv.sheet.editRoutine : sv.sheet.newRoutine;
@@ -105,9 +108,13 @@ export function RoutineSheet({ routine, today, initialName = '', onSwitchKind, o
       <div className="scrim" onClick={onClose} />
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={`${ids}-title`}>
         <div className="grabber" aria-hidden="true" />
+        {/* Cancel and save at the top too, so saving never needs a scroll to the bottom. */}
+        <div className="sheet-bar">
+          <button type="button" className="link-btn" onClick={onClose}>{sv.sheet.cancel}</button>
+          <button type="button" className="link-btn strong" disabled={!valid || busy} onClick={save}>{editing ? sv.sheet.save : sv.sheet.add}</button>
+        </div>
         <div className="sheet-head">
           <h2 id={`${ids}-title`} className="sheet-title">{title}</h2>
-          <button type="button" className="link-btn" onClick={onClose}>{sv.sheet.cancel}</button>
         </div>
 
         {!editing && onSwitchKind && <KindPicker kind="routine" onChange={(k) => k === 'tracker' && onSwitchKind(k, d.name)} />}

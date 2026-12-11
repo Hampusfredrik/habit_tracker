@@ -58,6 +58,9 @@ describe('values', () => {
     expect(entryLabel({ vals: { y: 'No' } }, [yn])).toBe('Feber Nej');
     expect(entryLabel({ vals: { gone: true } }, [])).toBe('Borttagen variabel');
     expect(valueLabel(sc, 'Mycket')).toBe('Mycket');
+    expect(valueLabel({ type: 'duration', unit: null }, 45)).toBe('45 min');
+    expect(valueLabel({ type: 'duration', unit: null }, 85)).toBe('1 h 25 min');
+    expect(valueLabel({ type: 'duration', unit: null }, 120)).toBe('2 h');
   });
 
   it('parses levels', () => {

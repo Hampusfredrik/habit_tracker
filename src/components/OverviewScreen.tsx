@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Entry, Routine, Tracker, Variable } from '../db';
 import { sv } from '../i18n/sv';
 import { formatShortDate } from '../lib/dates';
-import { fmtGap, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
+import { fmtGap, fmtMinutes, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
 import { scheduleLabel } from '../lib/routines';
 import { formatNumber, variableColors } from '../lib/trackers';
 import { DownloadIcon, PencilIcon } from './Icons';
@@ -152,7 +152,7 @@ export function OverviewScreen(p: Props) {
                   <div className="ov-breakdown">
                     {st.vars.map((v) => {
                       const extra = v.sum !== null
-                        ? ' · ' + (v.variable.type === 'duration' ? sv.overview.total(fmtGap(v.sum)) : formatNumber(v.sum) + (v.variable.unit ? ` ${v.variable.unit}` : ''))
+                        ? ' · ' + (v.variable.type === 'duration' ? sv.overview.total(fmtMinutes(v.sum)) : formatNumber(v.sum) + (v.variable.unit ? ` ${v.variable.unit}` : ''))
                         : v.yes !== null ? ` · ${sv.overview.yesNo(v.yes, v.no ?? 0)}` : '';
                       return (
                         <div key={v.variable.id} className="ov-brk-row">

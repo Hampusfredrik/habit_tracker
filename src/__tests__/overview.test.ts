@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry, Routine, Variable } from '../db';
-import { fmtGap, meanGapMinutes, overall, rangeDays, routineStart, routineStat, trackerStat } from '../lib/overview';
+import { fmtGap, fmtMinutes, meanGapMinutes, overall, rangeDays, routineStart, routineStat, trackerStat } from '../lib/overview';
 import { slotKey } from '../lib/routines';
 
 const base = { household_id: null, updated_at: '', deleted_at: null };
@@ -15,6 +15,12 @@ describe('gaps', () => {
     expect(fmtGap(45.4)).toBe('45 min');
     expect(fmtGap(195)).toBe('3 h 15 min');
     expect(fmtGap(NaN)).toBe('–');
+    // A day or more is shown in days.
+    expect(fmtGap(24 * 60)).toBe('1 dag');
+    expect(fmtGap(36 * 60)).toBe('1,5 dagar');
+    expect(fmtGap(96 * 60)).toBe('4 dagar');
+    expect(fmtGap(14.4 * 24 * 60)).toBe('14 dagar');
+    expect(fmtMinutes(3005)).toBe('50 h 5 min');
   });
   it('mean gap between consecutive times', () => {
     expect(meanGapMinutes([0, 60_000 * 30, 60_000 * 90])).toBe(45);

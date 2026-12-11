@@ -93,6 +93,11 @@ export async function deleteTracker(id: string, d: HabitDB = db): Promise<void> 
   await d.trackers.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
 }
 
+/** Undo a delete (Ångra). */
+export async function restoreTracker(id: string, d: HabitDB = db): Promise<void> {
+  await d.trackers.update(id, { deleted_at: null, updated_at: nowIso(), dirty: 1 });
+}
+
 // ---- Entries -----------------------------------------------------------------
 
 export async function addEntry(trackerId: string, at: Date, vals: Record<string, Val>, note: string | null = null, d: HabitDB = db): Promise<string> {
@@ -108,6 +113,11 @@ export async function updateEntry(id: string, patch: Partial<Pick<Entry, 'at' | 
 export async function deleteEntry(id: string, d: HabitDB = db): Promise<void> {
   const t = nowIso();
   await d.entries.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
+}
+
+/** Undo a delete (Ångra). */
+export async function restoreEntry(id: string, d: HabitDB = db): Promise<void> {
+  await d.entries.update(id, { deleted_at: null, updated_at: nowIso(), dirty: 1 });
 }
 
 // ---- Timers ------------------------------------------------------------------
