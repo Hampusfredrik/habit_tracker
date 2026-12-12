@@ -374,3 +374,14 @@ button{cursor:pointer}
 .editor-row:empty{display:none}
 .tracker-collapsed .tc-title{min-width:0}
 .tracker-collapsed .tc-last{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-head-btn{width:100%;border:none;background:none;padding:0;text-align:left;color:var(--ink);align-items:center}
+.ov-head-btn .ov-name{flex:1}
+.ov-head-btn .chev{flex:none;display:flex;color:var(--muted);margin-left:-6px}
+.stats-sheet{gap:16px}
+.stats-section{display:flex;flex-direction:column;gap:6px}
+.stats-h{margin:0;font-size:15px;font-weight:700}
+.stats-list{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stats-row{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:15px}
+.stats-row:last-child{border-bottom:none}
+.stats-row dt{color:var(--ink2);min-width:0}
+.stats-row dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

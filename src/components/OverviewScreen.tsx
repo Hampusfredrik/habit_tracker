@@ -5,7 +5,10 @@ import { formatShortDate } from '../lib/dates';
 import { fmtGap, fmtMinutes, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
 import { scheduleLabel } from '../lib/routines';
 import { formatNumber, variableColors } from '../lib/trackers';
-import { DownloadIcon, PencilIcon } from './Icons';
+import { ChevronRightIcon, DownloadIcon, PencilIcon } from './Icons';
+import { ModePicker, StatsSheet } from './StatsSheet';
+import { useAvgMode } from '../lib/avgMode';
+import { perPeriod } from '../lib/describe';
 
 interface Props {
   routines: Routine[];
@@ -33,6 +36,10 @@ const EMPTY: ReadonlySet<string> = new Set();
 
 export function OverviewScreen(p: Props) {
   const [range, setRange] = useState<RangeDays>(30);
+  const [mode, setMode] = useAvgMode();
+  const [details, setDetails] = useState<{ kind: 'routine'; id: string } | { kind: 'tracker'; id: string } | null>(null);
+  const detailRoutine = details?.kind === 'routine' ? p.routines.find((r) => r.id === details.id) : undefined;
+  const detailTracker = details?.kind === 'tracker' ? p.trackers.find((t) => t.id === details.id) : undefined;
   const days = rangeDays(p.today, range);
   const stats = p.routines.map((r) => routineStat(r, p.done.get(r.id) ?? EMPTY, days, p.today));
   const all = overall(stats);
@@ -73,10 +80,11 @@ export function OverviewScreen(p: Props) {
             if (s.paused) meta.unshift(sv.overview.paused);
             return (
               <div key={r.id} className="card ov-card">
-                <div className="ov-head">
+                <button type="button" className="ov-head ov-head-btn" aria-label={sv.overview.detailsAria(r.name)} onClick={() => setDetails({ kind: 'routine', id: r.id })}>
                   <span className="ov-name">{r.name}</span>
                   <span className="ov-count">{s.done}<span className="ov-count-of"> {sv.overview.days(s.planned)}</span></span>
-                </div>
+                  <span className="chev" aria-hidden="true"><ChevronRightIcon /></span>
+                </button>
                 <div className="ov-bar-row">
                   <div className="bar"><div className="bar-fill" style={{ width: `${s.pct}%` }} /></div>
                   <span className="ov-bar-pct">{s.pct}%</span>
@@ -107,6 +115,7 @@ export function OverviewScreen(p: Props) {
       {p.trackers.length > 0 && (
         <section className="section">
           <h2 className="h2">{sv.overview.trackers}</h2>
+          <ModePicker mode={mode} onMode={setMode} />
           {p.trackers.map((t) => {
             const vars = p.variables.filter((v) => v.tracker_id === t.id);
             const active = vars.filter((v) => !v.archived);
@@ -116,14 +125,18 @@ export function OverviewScreen(p: Props) {
             };
             const st = trackerStat(vars, p.entries.filter((e) => e.tracker_id === t.id), days);
             const perDay = formatNumber(Math.round(st.perDay * 10) / 10);
+            const loggedDays = st.bars.filter((b) => b.entries > 0).length;
+            const avg = perPeriod(st.total, days.length, loggedDays, mode);
+            const avgText = Number.isFinite(avg) ? formatNumber(Math.round(avg * 10) / 10) : '–';
             const max = Math.max(1, st.max);
             return (
               <div key={t.id} className="card ov-card ov-tracker">
-                <div className="ov-head">
+                <button type="button" className="ov-head ov-head-btn" aria-label={sv.overview.detailsAria(t.name)} onClick={() => setDetails({ kind: 'tracker', id: t.id })}>
                   <span className="ov-name">{t.name}</span>
                   <span className="ov-count">{st.total}<span className="ov-count-of"> {sv.overview.logged}</span></span>
-                </div>
-                <span className="hint-13 ov-avg">{sv.overview.avg(perDay, Number.isFinite(st.gapMin) ? fmtGap(st.gapMin) : null)}</span>
+                  <span className="chev" aria-hidden="true"><ChevronRightIcon /></span>
+                </button>
+                <span className="hint-13 ov-avg">{sv.overview.avg(avgText, sv.stats.per[mode], Number.isFinite(st.gapMin) ? fmtGap(st.gapMin) : null)}</span>
                 <div className="ov-chart-wrap">
                   <div className="ov-chart" role="group" aria-label={sv.overview.chartAria(t.name, st.total, range, perDay)} style={{ gap: BAR_GAP[range] }}>
                     {st.bars.map((b) => {
@@ -180,6 +193,15 @@ export function OverviewScreen(p: Props) {
             );
           })}
         </section>
+      )}
+      {detailRoutine && (
+        <StatsSheet kind="routine" routine={detailRoutine} done={p.done.get(detailRoutine.id) ?? EMPTY} today={p.today} range={range}
+          mode={mode} onMode={setMode} onClose={() => setDetails(null)} />
+      )}
+      {detailTracker && (
+        <StatsSheet kind="tracker" tracker={detailTracker} variables={p.variables.filter((v) => v.tracker_id === detailTracker.id)}
+          entries={p.entries.filter((e) => e.tracker_id === detailTracker.id)} today={p.today} range={range}
+          mode={mode} onMode={setMode} onClose={() => setDetails(null)} />
       )}
     </>
   );
