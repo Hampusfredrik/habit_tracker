@@ -83,6 +83,8 @@ export const sv = {
     notThatDay: 'inte loggad den dagen',
     varSummary: (n: number) => `${n} variabler · tryck för att logga`,
     openAria: (name: string) => `Öppna ${name} för att logga`,
+    expandAria: (name: string) => `Visa hela ${name}`,
+    collapseAria: (name: string) => `Minimera ${name}`,
     editAria: (name: string) => `Redigera ${name}`,
     you: 'Du',
     laneAria: (who: string, n: number, from?: string, to?: string) =>

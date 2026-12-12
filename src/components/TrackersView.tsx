@@ -1,6 +1,7 @@
 import type { Entry, Tracker, Variable } from '../db';
 import type { Timers } from '../data/trackers';
 import { variableColors } from '../lib/trackers';
+import { useCollapsedTrackers } from '../lib/collapsed';
 import { TrackerCard, TrackerCompactCard, type TrackerData } from './TrackerCard';
 
 interface Props {
@@ -36,6 +37,7 @@ export function buildTrackerData(t: Tracker, variables: Variable[], entries: Ent
 
 export function TrackersView(p: Props) {
   const list = p.openId ? p.trackers.filter((t) => t.id === p.openId) : p.trackers;
+  const [collapsed, toggle] = useCollapsedTrackers();
   return (
     <div className="stack">
       {list.map((t) => {
@@ -44,7 +46,8 @@ export function TrackersView(p: Props) {
           return <TrackerCompactCard key={t.id} {...data} selected={p.selected} now={p.now} onOpen={() => p.onOpen(t.id)} onEdit={() => p.onEdit(t)} />;
         }
         return (
-          <TrackerCard key={t.id} {...data} selected={p.selected} now={p.now} timers={p.timers} onEdit={() => p.onEdit(t)} />
+          <TrackerCard key={t.id} {...data} selected={p.selected} now={p.now} timers={p.timers} onEdit={() => p.onEdit(t)}
+            collapsed={!p.openId && collapsed.has(t.id)} onToggle={p.openId ? undefined : () => toggle(t.id)} />
         );
       })}
     </div>

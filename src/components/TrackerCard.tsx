@@ -27,6 +27,9 @@ interface Props extends TrackerData {
   now: number;
   timers: Timers;
   onEdit: () => void;
+  /** Minimised to one row (the Trackers list only). */
+  collapsed?: boolean;
+  onToggle?: () => void;
 }
 
 const WHENS = [0, 5, 15, 30];
@@ -161,6 +164,24 @@ export function TrackerCard(p: Props) {
     else if (!isSameDay(newAt, d)) showToast(sv.trackers.movedTo(formatLongDate(newAt)));
   };
 
+  if (p.collapsed) {
+    return (
+      <div className="card tracker-compact-wrap tracker-collapsed">
+        <button type="button" className="tracker-compact" aria-expanded={false} aria-label={sv.trackers.expandAria(tr.name)} onClick={p.onToggle}>
+          <span className="tc-title grow">
+            <span className="tc-name">{tr.name}<SharedTag item={tr} shared={!!others} /></span>
+            <span className="tc-last">{lastLabelFor(p, selected, now)}</span>
+          </span>
+          <span className="tc-count">
+            <span className="tc-num">{day.length}</span>
+            <span className="tc-day">{isToday ? sv.trackers.today : sv.trackers.thisDay}</span>
+          </span>
+          <span className="chev"><ChevronDownIcon /></span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="card tracker-card">
       <div className="tc-head">
@@ -174,6 +195,9 @@ export function TrackerCard(p: Props) {
             <span className="tc-day">{isToday ? sv.trackers.today : sv.trackers.thisDay}</span>
           </div>
           <button type="button" className="edit-btn tc-edit" aria-label={sv.trackers.editAria(tr.name)} onClick={p.onEdit}><PencilIcon /></button>
+          {p.onToggle && (
+            <button type="button" className="edit-btn tc-edit" aria-expanded={true} aria-label={sv.trackers.collapseAria(tr.name)} onClick={p.onToggle}><ChevronDownIcon rotate={180} /></button>
+          )}
         </div>
       </div>
 
