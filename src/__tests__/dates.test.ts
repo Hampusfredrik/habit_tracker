@@ -59,3 +59,14 @@ describe('weekWindow', () => {
     expect(daysBetween(new Date(2026, 2, 28), new Date(2026, 2, 30))).toBe(2);
   });
 });
+
+describe('fromDayAndTime', () => {
+  it('builds a local date from a day and a time', async () => {
+    const { fromDayAndTime } = await import('../lib/dates');
+    const d = fromDayAndTime('2026-12-10', '07:45')!;
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]).toEqual([2026, 11, 10, 7, 45]);
+    expect(fromDayAndTime('2026-02-30', '07:45')).toBeNull();
+    expect(fromDayAndTime('', '07:45')).toBeNull();
+    expect(fromDayAndTime('2026-12-10', '25:00')).toBeNull();
+  });
+});

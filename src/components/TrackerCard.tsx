@@ -5,7 +5,7 @@ import { SharedTag } from './SharedInSheet';
 import { personName, useContacts } from '../sync/contacts';
 import { useMyUserId, useSharedPeople } from '../sync/controller';
 import { whoLanes } from '../lib/who';
-import { dayKey, formatTime, isSameDay } from '../lib/dates';
+import { dayKey, formatLongDate, formatTime, fromDayAndTime, isSameDay } from '../lib/dates';
 import {
   ago, binaryLabel, choicesOf, dayPercent, entryLabel, fmtDur, formatNumber, logTime, onColor, toVal, typeTag, type Val,
   amountOf, countQty, MAX_QTY,
@@ -59,7 +59,7 @@ export function TrackerCard(p: Props) {
   const [pending, setPending] = useState<{ varId: string; value: string } | null>(null);
   const [combo, setCombo] = useState<Record<string, string | true>>({});
   const [showLog, setShowLog] = useState(false);
-  const [edit, setEdit] = useState<{ id: string; time: string; value: string; note: string } | null>(null);
+  const [edit, setEdit] = useState<{ id: string; date: string; time: string; value: string; note: string } | null>(null);
 
   const at = () => logTime(selected, new Date(), backdate);
   const log = async (vals: Record<string, Val>) => {
@@ -133,6 +133,7 @@ export function TrackerCard(p: Props) {
     const raw = single ? e.vals[single.id] : undefined;
     setEdit({
       id: e.id,
+      date: dayKey(new Date(e.at)),
       time: formatTime(new Date(e.at)),
       value: raw === undefined || raw === true ? '' : typeof raw === 'number' ? formatNumber(raw).replace(/\s/g, '') : raw,
       note: e.note ?? '',
@@ -142,8 +143,9 @@ export function TrackerCard(p: Props) {
   const saveEdit = async (e: Entry) => {
     if (!edit) return;
     const d = new Date(e.at);
-    const [hh, mm] = edit.time.split(':').map(Number);
-    const newAt = Number.isFinite(hh) && Number.isFinite(mm) ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm) : d;
+    // A new date or time; an unusable one keeps what was there. Never in the future.
+    const picked = fromDayAndTime(edit.date, edit.time) ?? fromDayAndTime(dayKey(d), edit.time) ?? d;
+    const newAt = picked.getTime() > Date.now() ? d : picked;
     const keys = Object.keys(e.vals);
     let vals = e.vals;
     if (keys.length === 1) {
@@ -155,6 +157,8 @@ export function TrackerCard(p: Props) {
     }
     await updateEntry(e.id, { at: newAt.toISOString(), vals, note: edit.note.trim() || null });
     setEdit(null);
+    if (picked.getTime() > Date.now()) showToast(sv.trackers.notFuture);
+    else if (!isSameDay(newAt, d)) showToast(sv.trackers.movedTo(formatLongDate(newAt)));
   };
 
   return (
@@ -369,10 +373,17 @@ export function TrackerCard(p: Props) {
                 {editing && edit && (
                   <div className="entry-editor">
                     <div className="editor-row">
+                      <div className="editor-field grow">
+                        <label htmlFor={`${ids}-ed-${e.id}`} className="hint strong">{sv.trackers.date}</label>
+                        <input id={`${ids}-ed-${e.id}`} type="date" className="input small" value={edit.date} max={dayKey(new Date(now))}
+                          onChange={(ev) => setEdit({ ...edit, date: ev.target.value })} />
+                      </div>
                       <div className="editor-field time">
                         <label htmlFor={`${ids}-et-${e.id}`} className="hint strong">{sv.trackers.time}</label>
                         <input id={`${ids}-et-${e.id}`} type="time" className="input small" value={edit.time} onChange={(ev) => setEdit({ ...edit, time: ev.target.value })} />
                       </div>
+                    </div>
+                    <div className="editor-row">
                       {single && hasInput && (
                         <div className="editor-field grow">
                           <label htmlFor={`${ids}-ev-${e.id}`} className="hint strong">
