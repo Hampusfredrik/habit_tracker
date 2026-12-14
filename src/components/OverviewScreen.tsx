@@ -38,7 +38,12 @@ export function OverviewScreen(p: Props) {
   const [range, setRange] = useState<RangeDays>(30);
   const [mode, setMode] = useAvgMode();
   // The tapped bar of a tracker's chart, whose day is shown under it.
-  const [bar, setBar] = useState<{ trackerId: string; day: string } | null>(null);
+  const [bar, setBarRaw] = useState<{ trackerId: string; day: string } | null>(null);
+  const [allEntries, setAllEntries] = useState(false);
+  const setBar = (b: { trackerId: string; day: string } | null) => {
+    setBarRaw(b);
+    setAllEntries(false);
+  };
   const [details, setDetails] = useState<{ kind: 'routine'; id: string } | { kind: 'tracker'; id: string } | null>(null);
   const detailRoutine = details?.kind === 'routine' ? p.routines.find((r) => r.id === details.id) : undefined;
   const detailTracker = details?.kind === 'tracker' ? p.trackers.find((t) => t.id === details.id) : undefined;
@@ -171,7 +176,7 @@ export function OverviewScreen(p: Props) {
                   const b = st.bars.find((x) => dayKey(x.day) === bar.day);
                   if (!b) return null;
                   const dayList = p.entries.filter((e) => e.tracker_id === t.id && dayKey(new Date(e.at)) === bar.day).sort((x, y) => x.at.localeCompare(y.at));
-                  const shown = dayList.slice(0, 6);
+                  const shown = allEntries ? dayList : dayList.slice(0, 6);
                   return (
                     <div className="ov-bar-info" role="status">
                       <div className="ov-bar-info-head">
@@ -187,7 +192,13 @@ export function OverviewScreen(p: Props) {
                       {shown.length > 0 && (
                         <ul className="ov-bar-entries">
                           {shown.map((e) => <li key={e.id}><span className="ov-bar-time">{formatTime(new Date(e.at))}</span>{entryLabel(e, vars)}</li>)}
-                          {dayList.length > shown.length && <li className="muted">{sv.overview.moreEntries(dayList.length - shown.length)}</li>}
+                          {dayList.length > 6 && (
+                            <li>
+                              <button type="button" className="link-btn strong ov-more" aria-expanded={allEntries} onClick={() => setAllEntries(!allEntries)}>
+                                {allEntries ? sv.overview.fewerEntries : sv.overview.moreEntries(dayList.length - 6)}
+                              </button>
+                            </li>
+                          )}
                         </ul>
                       )}
                       <button type="button" className="ov-link left" onClick={() => p.onOpenDay(t, b.day)}>
