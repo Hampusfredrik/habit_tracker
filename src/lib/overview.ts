@@ -5,7 +5,8 @@
 import type { Entry, Routine, Variable } from '../db';
 import { addDays, dayKey } from './dates';
 import { bestStreak, countDone, firstCheckDay, isPausedNow, planned, streak, type SlotMap } from './routines';
-import { amountOf, round2 } from './trackers';
+import { amountOf, formatNumber, round2 } from './trackers';
+import { sv } from '../i18n/sv';
 
 export type RangeDays = 7 | 30 | 90;
 export const RANGES: RangeDays[] = [7, 30, 90];
@@ -196,4 +197,33 @@ export function trackerStat(vars: Variable[], entries: Entry[], days: Date[]): T
     bars,
     vars: varStats,
   };
+}
+
+/**
+ * What one day of a tracker holds, per active variable, for the bar's info box:
+ * counts as times, numbers and durations as the day's total, yes/no as counts,
+ * scale levels as the values logged, text as the number of notes.
+ */
+export function daySummary(vars: Variable[], dayEntries: Entry[]): { variable: Variable; value: string }[] {
+  const out: { variable: Variable; value: string }[] = [];
+  for (const v of vars.filter((x) => !x.archived)) {
+    const mine = dayEntries.filter((e) => v.id in e.vals);
+    if (!mine.length) continue;
+    const vals = mine.map((e) => e.vals[v.id]);
+    let value: string;
+    if (v.type === 'number' || v.type === 'duration') {
+      const sum = round2(vals.reduce<number>((a, x) => a + (typeof x === 'number' ? x : 0), 0));
+      value = v.type === 'duration' ? fmtMinutes(sum) : formatNumber(sum) + (v.unit ? ` ${v.unit}` : '');
+    } else if (v.type === 'binary') {
+      value = sv.overview.yesNo(vals.filter((x) => x === 'Yes').length, vals.filter((x) => x === 'No').length);
+    } else if (v.type === 'ordinal') {
+      value = vals.map(String).join(', ');
+    } else if (v.type === 'text') {
+      value = sv.overview.notes(mine.length);
+    } else {
+      value = String(mine.reduce((a, e) => a + amountOf(v, e.vals[v.id]), 0));
+    }
+    out.push({ variable: v, value });
+  }
+  return out;
 }

@@ -385,3 +385,12 @@ button{cursor:pointer}
 .stats-row:last-child{border-bottom:none}
 .stats-row dt{color:var(--ink2);min-width:0}
 .stats-row dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ov-bar.dim .ov-bar-stack{opacity:.35}
+.ov-bar[aria-pressed="true"] .ov-bar-stack{box-shadow:0 0 0 2px var(--ink)}
+.ov-bar-info{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--fill)}
+.ov-bar-info-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ov-bar-info-title{font-size:15px;font-weight:700}
+.ov-bar-info .icon-btn{width:36px;height:36px}
+.ov-bar-entries{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--ink2)}
+.ov-bar-time{display:inline-block;min-width:48px;font-weight:600;font-variant-numeric:tabular-nums}
+.ov-bar-info .ov-link{align-self:flex-start}

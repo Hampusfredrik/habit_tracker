@@ -43,3 +43,15 @@ describe('several of one count in an entry', () => {
     expect(long[0].slice(4, 8)).toEqual(['Höger', 'count', 2, 2]);
   });
 });
+
+describe('daySummary', () => {
+  it('sums a day per variable for the bar info', async () => {
+    const { daySummary } = await import('../lib/overview');
+    const ml = v({ id: 'ml', label: 'Flaska', type: 'number', unit: 'ml', sort: 3 });
+    const fever = v({ id: 'f', label: 'Feber', type: 'binary', sort: 4 });
+    const list = [e('1', 7, 8, { r: 2, m: 75, ml: 100 }), e('2', 7, 12, { r: true, ml: 50.5, f: 'Yes' })];
+    expect(daySummary([right, left, mins, ml, fever], list).map((x) => [x.variable.label, x.value])).toEqual([
+      ['Höger', '3'], ['Tid', '1 h 15 min'], ['Flaska', '150,5 ml'], ['Feber', 'ja 1, nej 0'],
+    ]);
+  });
+});

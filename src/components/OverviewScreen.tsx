@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Entry, Routine, Tracker, Variable } from '../db';
 import { sv } from '../i18n/sv';
-import { formatShortDate } from '../lib/dates';
-import { fmtGap, fmtMinutes, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
+import { capitalize, dayKey, formatLongDate, formatShortDate, formatTime } from '../lib/dates';
+import { daySummary, fmtGap, fmtMinutes, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
 import { scheduleLabel } from '../lib/routines';
-import { formatNumber, variableColors } from '../lib/trackers';
-import { ChevronRightIcon, DownloadIcon, PencilIcon } from './Icons';
+import { entryLabel, formatNumber, variableColors } from '../lib/trackers';
+import { ChevronRightIcon, CloseIcon, DownloadIcon, PencilIcon } from './Icons';
 import { ModePicker, StatsSheet } from './StatsSheet';
 import { useAvgMode } from '../lib/avgMode';
 import { perPeriod } from '../lib/describe';
@@ -37,6 +37,8 @@ const EMPTY: ReadonlySet<string> = new Set();
 export function OverviewScreen(p: Props) {
   const [range, setRange] = useState<RangeDays>(30);
   const [mode, setMode] = useAvgMode();
+  // The tapped bar of a tracker's chart, whose day is shown under it.
+  const [bar, setBar] = useState<{ trackerId: string; day: string } | null>(null);
   const [details, setDetails] = useState<{ kind: 'routine'; id: string } | { kind: 'tracker'; id: string } | null>(null);
   const detailRoutine = details?.kind === 'routine' ? p.routines.find((r) => r.id === details.id) : undefined;
   const detailTracker = details?.kind === 'tracker' ? p.trackers.find((t) => t.id === details.id) : undefined;
@@ -148,8 +150,12 @@ export function OverviewScreen(p: Props) {
                         used += sh;
                         return <span key={x.variableId ?? 'other'} style={{ height: sh, background: colorOf(x.variableId) }} />;
                       });
+                      const k = dayKey(b.day);
+                      const on = bar?.trackerId === t.id && bar.day === k;
+                      const dim = bar?.trackerId === t.id && !on;
                       return (
-                        <button key={b.day.getTime()} type="button" className="ov-bar" aria-label={sv.overview.barAria(formatShortDate(b.day), b.entries)} onClick={() => p.onOpenDay(t, b.day)}>
+                        <button key={b.day.getTime()} type="button" className={'ov-bar' + (dim ? ' dim' : '')} aria-pressed={on}
+                          aria-label={sv.overview.barAria(formatShortDate(b.day), b.entries)} onClick={() => setBar(on ? null : { trackerId: t.id, day: k })}>
                           <span className="ov-bar-stack" style={{ height: h }}>{segs}</span>
                         </button>
                       );
@@ -161,6 +167,35 @@ export function OverviewScreen(p: Props) {
                     <span>{sv.overview.today}</span>
                   </div>
                 </div>
+                {bar?.trackerId === t.id && (() => {
+                  const b = st.bars.find((x) => dayKey(x.day) === bar.day);
+                  if (!b) return null;
+                  const dayList = p.entries.filter((e) => e.tracker_id === t.id && dayKey(new Date(e.at)) === bar.day).sort((x, y) => x.at.localeCompare(y.at));
+                  const shown = dayList.slice(0, 6);
+                  return (
+                    <div className="ov-bar-info" role="status">
+                      <div className="ov-bar-info-head">
+                        <span className="ov-bar-info-title">{sv.overview.barTitle(capitalize(formatLongDate(b.day)), dayList.length)}</span>
+                        <button type="button" className="icon-btn" aria-label={sv.overview.closeBar} onClick={() => setBar(null)}><CloseIcon /></button>
+                      </div>
+                      {daySummary(vars, dayList).map((x) => (
+                        <div key={x.variable.id} className="ov-brk-row">
+                          <span className="ov-swatch" style={{ background: colorOf(x.variable.id) }} />
+                          <span className="ov-brk-label">{x.variable.label} <b>{x.value}</b></span>
+                        </div>
+                      ))}
+                      {shown.length > 0 && (
+                        <ul className="ov-bar-entries">
+                          {shown.map((e) => <li key={e.id}><span className="ov-bar-time">{formatTime(new Date(e.at))}</span>{entryLabel(e, vars)}</li>)}
+                          {dayList.length > shown.length && <li className="muted">{sv.overview.moreEntries(dayList.length - shown.length)}</li>}
+                        </ul>
+                      )}
+                      <button type="button" className="ov-link left" onClick={() => p.onOpenDay(t, b.day)}>
+                        {sv.overview.openDay}<ChevronRightIcon />
+                      </button>
+                    </div>
+                  );
+                })()}
                 {st.vars.length > 1 || (st.vars.length === 1 && st.vars[0].variable.label !== t.name) ? (
                   <div className="ov-breakdown">
                     {st.vars.map((v) => {
