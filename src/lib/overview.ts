@@ -115,6 +115,7 @@ export interface BarSegment {
 export interface DayBar {
   day: Date;
   entries: number;
+  sums: Record<string, number>; // day's total per number or duration variable
   segments: BarSegment[]; // in variable order; counts are variable occurrences that day
 }
 
@@ -169,7 +170,12 @@ export function trackerStat(vars: Variable[], entries: Entry[], days: Date[]): T
     }
     const other = list.reduce((a, e) => a + Object.keys(e.vals).filter((id) => !known.has(id)).length, 0);
     if (other) segments.push({ variableId: null, count: other });
-    return { day, entries: list.length, segments };
+    const sums: Record<string, number> = {};
+    for (const v of active) {
+      if (v.type !== 'number' && v.type !== 'duration') continue;
+      sums[v.id] = round2(list.reduce((a, e) => a + (typeof e.vals[v.id] === 'number' ? (e.vals[v.id] as number) : 0), 0));
+    }
+    return { day, entries: list.length, segments, sums };
   });
 
   const total = inRange.length;
@@ -204,6 +210,12 @@ export function trackerStat(vars: Variable[], entries: Entry[], days: Date[]): T
  * counts as times, numbers and durations as the day's total, yes/no as counts,
  * scale levels as the values logged, text as the number of notes.
  */
+/** A number or duration variable's value as shown: "1 h 5 min" or "3,5 km". */
+export function fmtAmount(v: Variable, x: number): string {
+  if (!Number.isFinite(x)) return '–';
+  return v.type === 'duration' ? fmtMinutes(x) : formatNumber(round2(x)) + (v.unit ? ` ${v.unit}` : '');
+}
+
 export function daySummary(vars: Variable[], dayEntries: Entry[]): { variable: Variable; value: string }[] {
   const out: { variable: Variable; value: string }[] = [];
   for (const v of vars.filter((x) => !x.archived)) {
@@ -212,8 +224,7 @@ export function daySummary(vars: Variable[], dayEntries: Entry[]): { variable: V
     const vals = mine.map((e) => e.vals[v.id]);
     let value: string;
     if (v.type === 'number' || v.type === 'duration') {
-      const sum = round2(vals.reduce<number>((a, x) => a + (typeof x === 'number' ? x : 0), 0));
-      value = v.type === 'duration' ? fmtMinutes(sum) : formatNumber(sum) + (v.unit ? ` ${v.unit}` : '');
+      value = fmtAmount(v, vals.reduce<number>((a, x) => a + (typeof x === 'number' ? x : 0), 0));
     } else if (v.type === 'binary') {
       value = sv.overview.yesNo(vals.filter((x) => x === 'Yes').length, vals.filter((x) => x === 'No').length);
     } else if (v.type === 'ordinal') {

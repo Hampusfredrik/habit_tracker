@@ -55,3 +55,18 @@ describe('daySummary', () => {
     ]);
   });
 });
+
+describe('bar measure', () => {
+  it('gives each day its total per duration or number variable', async () => {
+    const { trackerStat } = await import('../lib/overview');
+    const { measureOf, measurable, COUNT } = await import('../lib/barMeasure');
+    const days = [new Date(2026, 11, 7), new Date(2026, 11, 8)];
+    const list = [e('1', 7, 8, { m: 30 }), e('2', 7, 18, { m: 15, r: true }), e('3', 8, 9, { m: 50 })];
+    const st = trackerStat([right, mins], list, days);
+    expect(st.bars.map((b) => [b.entries, b.sums.m])).toEqual([[2, 45], [1, 50]]);
+    expect(measurable([right, mins]).map((x) => x.id)).toEqual(['m']);
+    expect(measureOf(undefined, [right, mins])?.id).toBe('m');
+    expect(measureOf(COUNT, [right, mins])).toBeNull();
+    expect(measureOf('gone', [right])).toBeNull();
+  });
+});

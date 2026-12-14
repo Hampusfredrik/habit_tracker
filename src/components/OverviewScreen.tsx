@@ -2,13 +2,14 @@ import { useState } from 'react';
 import type { Entry, Routine, Tracker, Variable } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatLongDate, formatShortDate, formatTime } from '../lib/dates';
-import { daySummary, fmtGap, fmtMinutes, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
+import { daySummary, fmtAmount, fmtGap, fmtMinutes, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
 import { scheduleLabel } from '../lib/routines';
 import { entryLabel, formatNumber, variableColors } from '../lib/trackers';
 import { ChevronRightIcon, CloseIcon, DownloadIcon, PencilIcon } from './Icons';
 import { ModePicker, StatsSheet } from './StatsSheet';
 import { useAvgMode } from '../lib/avgMode';
 import { perPeriod } from '../lib/describe';
+import { COUNT, measurable, measureOf, useBarMeasures } from '../lib/barMeasure';
 
 interface Props {
   routines: Routine[];
@@ -37,6 +38,7 @@ const EMPTY: ReadonlySet<string> = new Set();
 export function OverviewScreen(p: Props) {
   const [range, setRange] = useState<RangeDays>(30);
   const [mode, setMode] = useAvgMode();
+  const [measures, setMeasure] = useBarMeasures();
   // The tapped bar of a tracker's chart, whose day is shown under it.
   const [bar, setBarRaw] = useState<{ trackerId: string; day: string } | null>(null);
   const [allEntries, setAllEntries] = useState(false);
@@ -132,10 +134,15 @@ export function OverviewScreen(p: Props) {
             };
             const st = trackerStat(vars, p.entries.filter((e) => e.tracker_id === t.id), days);
             const perDay = formatNumber(Math.round(st.perDay * 10) / 10);
-            const loggedDays = st.bars.filter((b) => b.entries > 0).length;
-            const avg = perPeriod(st.total, days.length, loggedDays, mode);
-            const avgText = Number.isFinite(avg) ? formatNumber(Math.round(avg * 10) / 10) : '–';
-            const max = Math.max(1, st.max);
+            // What the bars show: entries, or the day's total of a number or duration variable.
+            const opts = measurable(vars);
+            const meas = measureOf(measures[t.id], vars);
+            const valueOf = (b: (typeof st.bars)[number]) => (meas ? b.sums[meas.id] ?? 0 : b.entries);
+            const loggedDays = st.bars.filter((b) => valueOf(b) > 0).length;
+            const sumAll = st.bars.reduce((a, b) => a + valueOf(b), 0);
+            const avg = perPeriod(sumAll, days.length, loggedDays, mode);
+            const avgText = meas ? fmtAmount(meas, avg) : Number.isFinite(avg) ? formatNumber(Math.round(avg * 10) / 10) : '–';
+            const max = Math.max(meas ? 0 : 1, ...st.bars.map(valueOf)) || 1;
             return (
               <div key={t.id} className="card ov-card ov-tracker">
                 <button type="button" className="ov-head ov-head-btn" aria-label={sv.overview.detailsAria(t.name)} onClick={() => setDetails({ kind: 'tracker', id: t.id })}>
@@ -147,10 +154,10 @@ export function OverviewScreen(p: Props) {
                 <div className="ov-chart-wrap">
                   <div className="ov-chart" role="group" aria-label={sv.overview.chartAria(t.name, st.total, range, perDay)} style={{ gap: BAR_GAP[range] }}>
                     {st.bars.map((b) => {
-                      const h = Math.round((b.entries / max) * CHART_H);
+                      const h = Math.round((Math.max(0, valueOf(b)) / max) * CHART_H);
                       const occ = b.segments.reduce((a, x) => a + x.count, 0) || 1;
                       let used = 0;
-                      const segs = b.segments.map((x, i) => {
+                      const segs = meas ? [<span key={meas.id} style={{ height: h, background: colorOf(meas.id) }} />] : b.segments.map((x, i) => {
                         const sh = i === b.segments.length - 1 ? h - used : Math.round((x.count / occ) * h);
                         used += sh;
                         return <span key={x.variableId ?? 'other'} style={{ height: sh, background: colorOf(x.variableId) }} />;
@@ -160,7 +167,7 @@ export function OverviewScreen(p: Props) {
                       const dim = bar?.trackerId === t.id && !on;
                       return (
                         <button key={b.day.getTime()} type="button" className={'ov-bar' + (dim ? ' dim' : '')} aria-pressed={on}
-                          aria-label={sv.overview.barAria(formatShortDate(b.day), b.entries)} onClick={() => setBar(on ? null : { trackerId: t.id, day: k })}>
+                          aria-label={meas ? sv.overview.barAmountAria(formatShortDate(b.day), meas.label, fmtAmount(meas, valueOf(b))) : sv.overview.barAria(formatShortDate(b.day), b.entries)} onClick={() => setBar(on ? null : { trackerId: t.id, day: k })}>
                           <span className="ov-bar-stack" style={{ height: h }}>{segs}</span>
                         </button>
                       );
@@ -172,6 +179,17 @@ export function OverviewScreen(p: Props) {
                     <span>{sv.overview.today}</span>
                   </div>
                 </div>
+                {opts.length > 0 && (
+                  <div className="ov-measure" role="group" aria-label={sv.overview.barsShow}>
+                    <span className="ov-measure-label" aria-hidden="true">{sv.overview.barsShow}</span>
+                    {[null, ...opts].map((v) => (
+                      <button key={v?.id ?? COUNT} type="button" className="chip" aria-pressed={(meas?.id ?? null) === (v?.id ?? null)}
+                        onClick={() => setMeasure(t.id, v?.id ?? COUNT)}>
+                        {v ? v.label : sv.overview.barsEntries}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {bar?.trackerId === t.id && (() => {
                   const b = st.bars.find((x) => dayKey(x.day) === bar.day);
                   if (!b) return null;

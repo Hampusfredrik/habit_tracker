@@ -312,6 +312,9 @@ button{cursor:pointer}
 .ov-bar-stack{display:flex;flex-direction:column-reverse;border-radius:2px 2px 0 0;overflow:hidden}
 .ov-bar-stack span{display:block;flex:none}
 .ov-chart-labels{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.ov-measure{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ov-measure-label{font-size:13px;color:var(--muted);margin-right:2px}
+.ov-measure .chip{height:36px;padding:0 12px;font-size:14px}
 .ov-breakdown{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink2)}
 .ov-brk-row{display:flex;align-items:flex-start;gap:8px}
 .ov-swatch{flex:none;width:10px;height:10px;margin-top:3px;border-radius:3px}
