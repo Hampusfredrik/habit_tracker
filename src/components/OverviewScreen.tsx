@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { Entry, Routine, Tracker, Variable } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatLongDate, formatShortDate, formatTime } from '../lib/dates';
-import { daySummary, fmtAmount, fmtGap, fmtMinutes, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
-import { scheduleLabel } from '../lib/routines';
+import { daySummary, firstEntryDay, fmtAmount, fmtGap, fromFirstLog, fmtMinutes, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
+import { firstCheckDay, scheduleLabel } from '../lib/routines';
 import { entryLabel, formatNumber, variableColors } from '../lib/trackers';
 import { ChevronRightIcon, CloseIcon, DownloadIcon, PencilIcon } from './Icons';
 import { ModePicker, StatsSheet } from './StatsSheet';
@@ -50,10 +50,12 @@ export function OverviewScreen(p: Props) {
   const detailRoutine = details?.kind === 'routine' ? p.routines.find((r) => r.id === details.id) : undefined;
   const detailTracker = details?.kind === 'tracker' ? p.trackers.find((t) => t.id === details.id) : undefined;
   const days = rangeDays(p.today, range);
-  const stats = p.routines.map((r) => routineStat(r, p.done.get(r.id) ?? EMPTY, days, p.today));
+  // Each routine and tracker is shown from the first day anything was logged.
+  const stats = p.routines.map((r) => {
+    const done = p.done.get(r.id) ?? EMPTY;
+    return routineStat(r, done, fromFirstLog(days, firstCheckDay(done)), p.today);
+  });
   const all = overall(stats);
-  const g = GRID[range];
-  const gridW = g.cols * g.size + (g.cols - 1) * g.gap;
   const colors = variableColors(p.dark);
   const rangeText = sv.overview.rangeLabel(range);
 
@@ -87,6 +89,10 @@ export function OverviewScreen(p: Props) {
             meta.push(s.streak > 0 ? sv.overview.streakNow(s.streak) : sv.overview.noStreak);
             if (s.best > 0) meta.push(sv.overview.best(s.best));
             if (s.paused) meta.unshift(sv.overview.paused);
+            // Dot size by how many days are shown, so a short history isn't tiny.
+            const n = s.dots.length;
+            const g = GRID[n <= 7 ? 7 : n <= 30 ? 30 : 90];
+            const gridW = g.cols * g.size + (g.cols - 1) * g.gap;
             return (
               <div key={r.id} className="card ov-card">
                 <button type="button" className="ov-head ov-head-btn" aria-label={sv.overview.detailsAria(r.name)} onClick={() => setDetails({ kind: 'routine', id: r.id })}>
@@ -132,7 +138,11 @@ export function OverviewScreen(p: Props) {
               const i = id === null ? -1 : active.findIndex((v) => v.id === id);
               return i < 0 ? 'var(--line3)' : colors[i % colors.length];
             };
-            const st = trackerStat(vars, p.entries.filter((e) => e.tracker_id === t.id), days);
+            const mine = p.entries.filter((e) => e.tracker_id === t.id);
+            const tDays = fromFirstLog(days, firstEntryDay(mine));
+            const st = trackerStat(vars, mine, tDays);
+            // At least a week's columns, so a few days don't make huge bars.
+            const cols = Math.max(7, tDays.length);
             const perDay = formatNumber(Math.round(st.perDay * 10) / 10);
             // What the bars show: entries, or the day's total of a number or duration variable.
             const opts = measurable(vars);
@@ -140,7 +150,7 @@ export function OverviewScreen(p: Props) {
             const valueOf = (b: (typeof st.bars)[number]) => (meas ? b.sums[meas.id] ?? 0 : b.entries);
             const loggedDays = st.bars.filter((b) => valueOf(b) > 0).length;
             const sumAll = st.bars.reduce((a, b) => a + valueOf(b), 0);
-            const avg = perPeriod(sumAll, days.length, loggedDays, mode);
+            const avg = perPeriod(sumAll, tDays.length, loggedDays, mode);
             const avgText = meas ? fmtAmount(meas, avg) : Number.isFinite(avg) ? formatNumber(Math.round(avg * 10) / 10) : '–';
             const max = Math.max(meas ? 0 : 1, ...st.bars.map(valueOf)) || 1;
             return (
@@ -152,7 +162,7 @@ export function OverviewScreen(p: Props) {
                 </button>
                 <span className="hint-13 ov-avg">{sv.overview.avg(avgText, sv.stats.per[mode], Number.isFinite(st.gapMin) ? fmtGap(st.gapMin) : null)}</span>
                 <div className="ov-chart-wrap">
-                  <div className="ov-chart" role="group" aria-label={sv.overview.chartAria(t.name, st.total, range, perDay)} style={{ gap: BAR_GAP[range] }}>
+                  <div className="ov-chart" role="group" aria-label={sv.overview.chartAria(t.name, st.total, tDays.length, perDay)} style={{ gap: BAR_GAP[range], gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
                     {st.bars.map((b) => {
                       const h = Math.round((Math.max(0, valueOf(b)) / max) * CHART_H);
                       const occ = b.segments.reduce((a, x) => a + x.count, 0) || 1;
@@ -173,11 +183,11 @@ export function OverviewScreen(p: Props) {
                       );
                     })}
                   </div>
-                  <div className="ov-chart-labels" aria-hidden="true">
-                    <span>{formatShortDate(days[0])}</span>
-                    <span>{sv.overview.tapHint}</span>
-                    <span>{sv.overview.today}</span>
+                  <div className="ov-chart-labels" aria-hidden="true" style={{ gap: BAR_GAP[range], gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+                    {tDays.length > 2 && <span className="ov-lbl-first">{formatShortDate(tDays[0])}</span>}
+                    <span className="ov-lbl-last" style={{ gridColumn: tDays.length }}>{sv.overview.today}</span>
                   </div>
+                  <span className="hint-13 ov-chart-hint" aria-hidden="true">{sv.overview.tapHint}</span>
                 </div>
                 {opts.length > 0 && (
                   <div className="ov-measure" role="group" aria-label={sv.overview.barsShow}>

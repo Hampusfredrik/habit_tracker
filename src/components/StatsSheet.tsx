@@ -2,8 +2,9 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import type { Entry, Routine, Tracker, Variable } from '../db';
 import { sv } from '../i18n/sv';
 import { AVG_MODES, routineDetail, trackerDetail, type AvgMode, type Summary } from '../lib/describe';
-import { fmtGap, fmtMinutes, rangeDays, RANGES, routineStat, type RangeDays } from '../lib/overview';
+import { firstEntryDay, fmtGap, fmtMinutes, fromFirstLog, rangeDays, RANGES, routineStat, type RangeDays } from '../lib/overview';
 import { binaryLabel, formatNumber } from '../lib/trackers';
+import { firstCheckDay } from '../lib/routines';
 
 type Props = {
   today: Date;
@@ -24,7 +25,9 @@ const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}
 export function StatsSheet(p: Props) {
   const ids = useId();
   const [range, setRange] = useState<RangeDays>(p.range);
-  const days = useMemo(() => rangeDays(p.today, range), [p.today, range]);
+  // Shown from the first day anything was logged, as on the overview.
+  const firstMs = (p.kind === 'routine' ? firstCheckDay(p.done) : firstEntryDay(p.entries))?.getTime() ?? null;
+  const days = useMemo(() => fromFirstLog(rangeDays(p.today, range), firstMs === null ? null : new Date(firstMs)), [p.today, range, firstMs]);
   const { onClose } = p;
 
   useEffect(() => {

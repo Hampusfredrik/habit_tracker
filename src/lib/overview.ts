@@ -18,6 +18,29 @@ export function rangeDays(today: Date, r: number): Date[] {
   return out;
 }
 
+/**
+ * The days of a range that are shown for one routine or tracker: from the
+ * first day anything was logged. With nothing logged, only the last day (today).
+ */
+export function fromFirstLog(days: Date[], first: Date | null): Date[] {
+  if (!first) return days.slice(-1);
+  const k = dayKey(first);
+  const out = days.filter((d) => dayKey(d) >= k);
+  return out.length ? out : days.slice(-1);
+}
+
+/** The first day a tracker's entries were logged, or null. */
+export function firstEntryDay(entries: Pick<Entry, 'at'>[]): Date | null {
+  let min: number | null = null;
+  for (const e of entries) {
+    const t = new Date(e.at).getTime();
+    if (min === null || t < min) min = t;
+  }
+  if (min === null) return null;
+  const d = new Date(min);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
 /** A length of time in minutes, never in days: "45 min", "50 h 5 min". For totals. */
 export function fmtMinutes(min: number): string {
   if (!Number.isFinite(min)) return '–';
