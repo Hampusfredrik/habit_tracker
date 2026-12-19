@@ -307,8 +307,13 @@ button{cursor:pointer}
 .ov-legend span{display:flex;align-items:center;gap:6px}
 .ov-avg{margin-top:-6px}
 .ov-chart-wrap{display:flex;flex-direction:column;gap:6px}
-.ov-chart{display:grid;align-items:end;height:84px;border-bottom:1.5px solid var(--line2)}
-.ov-bar{flex:1 1 0;min-width:0;height:84px;padding:0;border:none;background:none;display:flex;flex-direction:column;justify-content:flex-end}
+.ov-plot{display:flex;gap:6px;padding-top:8px}
+.ov-plot .ov-chart-wrap{flex:1;min-width:0}
+.ov-yaxis{position:relative;flex:none;height:84px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ov-yaxis span{position:absolute;right:0;transform:translateY(50%);white-space:nowrap;line-height:1}
+.ov-gridline{position:absolute;left:0;right:0;border-top:1px dashed var(--line2);pointer-events:none}
+.ov-chart{position:relative;display:grid;align-items:end;height:84px;border-bottom:1.5px solid var(--line2)}
+.ov-bar{position:relative;flex:1 1 0;min-width:0;height:84px;padding:0;border:none;background:none;display:flex;flex-direction:column;justify-content:flex-end}
 .ov-bar-stack{display:flex;flex-direction:column-reverse;border-radius:2px 2px 0 0;overflow:hidden}
 .ov-bar-stack span{display:block;flex:none}
 .ov-chart-labels{display:grid;font-size:12px;color:var(--muted);white-space:nowrap}

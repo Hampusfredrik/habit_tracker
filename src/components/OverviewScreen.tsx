@@ -9,6 +9,7 @@ import { ChevronRightIcon, CloseIcon, DownloadIcon, PencilIcon } from './Icons';
 import { ModePicker, StatsSheet } from './StatsSheet';
 import { useAvgMode } from '../lib/avgMode';
 import { perPeriod } from '../lib/describe';
+import { niceAxis, tickLabel } from '../lib/axis';
 import { COUNT, measurable, measureOf, useBarMeasures } from '../lib/barMeasure';
 
 interface Props {
@@ -152,7 +153,11 @@ export function OverviewScreen(p: Props) {
             const sumAll = st.bars.reduce((a, b) => a + valueOf(b), 0);
             const avg = perPeriod(sumAll, tDays.length, loggedDays, mode);
             const avgText = meas ? fmtAmount(meas, avg) : Number.isFinite(avg) ? formatNumber(Math.round(avg * 10) / 10) : '–';
-            const max = Math.max(meas ? 0 : 1, ...st.bars.map(valueOf)) || 1;
+            const minutes = meas?.type === 'duration';
+            const axis = niceAxis(Math.max(0, ...st.bars.map(valueOf)), minutes, !meas);
+            const max = axis.max;
+            const yLabels = axis.ticks.map((x) => tickLabel(x, minutes));
+            const yW = Math.max(...yLabels.map((x) => x.length));
             return (
               <div key={t.id} className="card ov-card ov-tracker">
                 <button type="button" className="ov-head ov-head-btn" aria-label={sv.overview.detailsAria(t.name)} onClick={() => setDetails({ kind: 'tracker', id: t.id })}>
@@ -161,8 +166,13 @@ export function OverviewScreen(p: Props) {
                   <span className="chev" aria-hidden="true"><ChevronRightIcon /></span>
                 </button>
                 <span className="hint-13 ov-avg">{sv.overview.avg(avgText, sv.stats.per[mode], Number.isFinite(st.gapMin) ? fmtGap(st.gapMin) : null)}</span>
+                <div className="ov-plot">
+                <div className="ov-yaxis" aria-hidden="true" style={{ width: `${yW * 0.62 + 0.4}em` }}>
+                  {axis.ticks.map((x, i) => <span key={x} style={{ bottom: (x / max) * CHART_H + 1.5 }}>{yLabels[i]}</span>)}
+                </div>
                 <div className="ov-chart-wrap">
                   <div className="ov-chart" role="group" aria-label={sv.overview.chartAria(t.name, st.total, tDays.length, perDay)} style={{ gap: BAR_GAP[range], gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+                    {axis.ticks.slice(1).map((x) => <span key={x} className="ov-gridline" aria-hidden="true" style={{ bottom: (x / max) * CHART_H }} />)}
                     {st.bars.map((b) => {
                       const h = Math.round((Math.max(0, valueOf(b)) / max) * CHART_H);
                       const occ = b.segments.reduce((a, x) => a + x.count, 0) || 1;
@@ -187,8 +197,9 @@ export function OverviewScreen(p: Props) {
                     {tDays.length > 2 && <span className="ov-lbl-first">{formatShortDate(tDays[0])}</span>}
                     <span className="ov-lbl-last" style={{ gridColumn: tDays.length }}>{sv.overview.today}</span>
                   </div>
-                  <span className="hint-13 ov-chart-hint" aria-hidden="true">{sv.overview.tapHint}</span>
                 </div>
+                </div>
+                <span className="hint-13 ov-chart-hint" aria-hidden="true">{sv.overview.tapHint}</span>
                 {opts.length > 0 && (
                   <div className="ov-measure" role="group" aria-label={sv.overview.barsShow}>
                     <span className="ov-measure-label" aria-hidden="true">{sv.overview.barsShow}</span>
