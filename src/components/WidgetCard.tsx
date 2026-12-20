@@ -3,7 +3,11 @@ import { sv } from '../i18n/sv';
 import { formatShortDate } from '../lib/dates';
 import { newWidgetLink, removeWidgetLink, widgetCodeMadeAt } from '../sync/widget';
 
-/** Settings: the private link the iPhone widget reads today's routines from. */
+/**
+ * Settings: the private link a Home Screen widget reads today's routines from.
+ * Not shown yet: the Claude widget can't hold a secret code, so it waits until
+ * the owner picks a widget app. Render it in AccountSection to turn it on.
+ */
 export function WidgetCard() {
   // undefined: not known yet; null: no link.
   const [madeAt, setMadeAt] = useState<string | null | undefined>(undefined);
