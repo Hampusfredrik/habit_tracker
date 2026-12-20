@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { sv } from '../i18n/sv';
 import { ContactsCard } from './ContactsCard';
+import { WidgetCard } from './WidgetCard';
 import { ago } from '../lib/trackers';
 import { useNow } from '../lib/useNow';
 import { signIn, signOut, syncNow, useSyncStatus } from '../sync/controller';
@@ -82,6 +83,7 @@ function SignedIn() {
         <span className="hint">{sv.settings.sharingHint}</span>
       </div>
       <ContactsCard />
+      <WidgetCard />
     </>
   );
 }

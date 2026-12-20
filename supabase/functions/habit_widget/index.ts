@@ -1,15 +1,20 @@
 // Edge Function `habit_widget`: today's routines for the iPhone widget.
 //
-// GET → { day, routines: [{ name, target, times, done }] }
+// GET ?token=… → { day, routines: [{ name, target, times, done }] }
 //   day:   today's date in Europe/Stockholm (YYYY-MM-DD)
 //   times: today's times of day (time_overrides applied)
 //   done:  one boolean per slot (0 … target-1)
 //
-// Public and read-only by design (verify_jwt = false): it returns only the
-// names and today's ticks of routines that are scheduled today and not paused.
-// Same rules as habit_take_due_reminders(): days 0 = Monday, pauses {from,to},
-// latest check per slot wins. For check_mode 'each', a slot counts as done if
-// anyone has ticked it.
+// Private: the widget sends the user's secret code (made in the app under
+// Inställningar → Widget). verify_jwt is off because the widget has no login;
+// the code is checked instead. habit_widget_data() (security definer, callable
+// by the service role only) returns that user's routines (their households'
+// and those shared with them) and today's checks, or null for an unknown code,
+// which gives 401 and no data.
+//
+// Only routines scheduled today and not paused are returned. Same rules as
+// habit_take_due_reminders(): days 0 = Monday, pauses {from,to}, latest check
+// per slot wins. For check_mode 'each', only the user's own ticks count.
 
 const TZ = 'Europe/Stockholm';
 const URL_BASE = Deno.env.get('SUPABASE_URL')!;
@@ -22,10 +27,14 @@ function authHeaders(): Record<string, string> {
   return { apikey: legacy, Authorization: `Bearer ${legacy}` };
 }
 
-async function rest<T>(path: string): Promise<T> {
-  const res = await fetch(`${URL_BASE}/rest/v1/${path}`, { headers: authHeaders() });
-  if (!res.ok) throw new Error(`${path}: ${res.status}`);
-  return (await res.json()) as T;
+async function widgetData(token: string, day: string): Promise<Data | null> {
+  const res = await fetch(`${URL_BASE}/rest/v1/rpc/habit_widget_data`, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_token: token, p_day: day }),
+  });
+  if (!res.ok) throw new Error(`habit_widget_data: ${res.status}`);
+  return (await res.json()) as Data | null;
 }
 
 interface Routine {
@@ -48,6 +57,13 @@ interface Check {
   updated_at: string;
   deleted_at: string | null;
 }
+interface Data {
+  user_id: string;
+  routines: Routine[];
+  checks: Check[];
+}
+
+const TOKEN = /^[0-9a-f]{64}$/;
 
 function today(): { day: string; dow: number } {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(new Date());
@@ -58,25 +74,23 @@ function today(): { day: string; dow: number } {
 
 Deno.serve(async (req) => {
   if (req.method !== 'GET') return new Response('method not allowed', { status: 405 });
+  const token = new URL(req.url).searchParams.get('token') ?? '';
+  const denied = () => Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  if (!TOKEN.test(token)) return denied();
   try {
     const { day, dow } = today();
-    const routines = await rest<Routine[]>(
-      'habit_routines?select=id,name,days,target,times,time_overrides,pauses,sort,household_id,check_mode&deleted_at=is.null&order=household_id,sort',
-    );
-    const live = routines.filter(
+    const data = await widgetData(token, day);
+    if (!data) return denied();
+    const live = data.routines.filter(
       (r) => (r.days ?? []).includes(dow) && !(r.pauses ?? []).some((p) => day >= p.from && (p.to == null || day <= p.to)),
     );
-    const ids = live.map((r) => r.id);
-    const checks = ids.length
-      ? await rest<Check[]>(`habit_routine_checks?select=routine_id,slot,done,user_id,updated_at,deleted_at&day=eq.${day}&routine_id=in.(${ids.join(',')})&order=updated_at.desc`)
-      : [];
     const out = live.map((r) => {
-      // Latest check per slot ('shared') or per slot and person ('each').
-      const latest = new Map<string, Check>();
-      for (const c of checks) {
+      // Latest check per slot; for 'each', only the user's own checks.
+      const latest = new Map<number, Check>();
+      for (const c of data.checks) {
         if (c.routine_id !== r.id) continue;
-        const key = r.check_mode === 'each' ? `${c.slot}|${c.user_id ?? ''}` : `${c.slot}`;
-        if (!latest.has(key)) latest.set(key, c);
+        if (r.check_mode === 'each' && c.user_id !== data.user_id) continue;
+        if (!latest.has(c.slot)) latest.set(c.slot, c);
       }
       const done = Array.from({ length: r.target }, (_, s) =>
         [...latest.values()].some((c) => c.slot === s && c.done && !c.deleted_at),
