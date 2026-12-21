@@ -1,8 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import type { CheckMode, Routine, TimeOverride } from '../db';
 import { sv } from '../i18n/sv';
-import { WEEKDAY_LETTERS } from '../lib/dates';
-import { isPausedNow, ordinal, resizeTimes } from '../lib/routines';
+import { capitalize, dayKey, formatLongDate, WEEKDAY_LETTERS } from '../lib/dates';
+import { isPausedNow, ordinal, parseDay, resizeTimes, startDay } from '../lib/routines';
 import { deleteRoutine, restoreRoutine, saveRoutine, type RoutineDraft } from '../data/routines';
 import { showToast } from '../lib/toast';
 import { MinusIcon, SmallPlusIcon } from './Icons';
@@ -54,6 +54,12 @@ export function RoutineSheet({ routine, today, initialName = '', onClose, onSave
   const [pending, setPending] = useState<string[]>([]);
   const [reminder, setReminder] = useState<Reminder | null>(null);
   const editing = !!routine;
+  // Start date: for a new routine, or one that hasn't started yet.
+  const todayKey = dayKey(today);
+  const savedStart = routine ? startDay(routine) : null;
+  const canStart = !editing || (savedStart !== null && savedStart > todayKey);
+  const [start, setStart] = useState(() => (savedStart && savedStart > todayKey ? savedStart : todayKey));
+  const later = start > todayKey;
   const valid = d.name.trim().length > 0 && d.days.length > 0;
 
   useEffect(() => {
@@ -77,6 +83,7 @@ export function RoutineSheet({ routine, today, initialName = '', onClose, onSave
       const draft: RoutineDraft = {
         name: d.name, days: d.days, target: d.target, times: d.timeOn ? d.timeList : null, overrides: d.overrides, paused: d.paused,
         checkMode: mode,
+        ...(canStart ? { startsOn: later ? start : null } : {}),
       };
       const id = await saveRoutine(draft, today, routine?.id);
       onSaved?.(id, !editing);
@@ -141,6 +148,19 @@ export function RoutineSheet({ routine, today, initialName = '', onClose, onSave
             ))}
           </div>
         </div>
+
+        {canStart && (
+          <div className="group-box">
+            <div className="group-row">
+              <span className="row-labels">
+                <label htmlFor={`${ids}-start`} className="row-label">{sv.sheet.start}</label>
+                <span className="hint">{later ? sv.sheet.startLater(capitalize(formatLongDate(parseDay(start)))) : sv.sheet.startNow}</span>
+              </span>
+              <input id={`${ids}-start`} type="date" className="input small start-input" value={start} min={todayKey}
+                onChange={(e) => setStart(e.target.value && e.target.value >= todayKey ? e.target.value : todayKey)} />
+            </div>
+          </div>
+        )}
 
         <div className="group-box">
           <div className="group-row">

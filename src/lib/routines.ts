@@ -161,6 +161,40 @@ export function byFirstTime(day: Date) {
  * interval that would end before it started (paused and unpaused the same day)
  * is dropped.
  */
+// A start date is kept as a pause from the beginning of time to the day
+// before it, so everything that already skips paused days (reminders on the
+// server, the widget, streaks, the overview) skips the days before it too.
+export const START_FROM = '0001-01-01';
+
+const isStartPause = (p: Pause) => p.from === START_FROM && p.to !== null;
+
+/** The first day the routine counts from by its start date (YYYY-MM-DD), or null if it has none. */
+export function startDay(r: Pick<Routine, 'pauses'>): string | null {
+  const p = (r.pauses ?? []).find(isStartPause);
+  return p ? dayKey(addDays(parseDay(p.to!), 1)) : null;
+}
+
+/** Hasn't the routine started yet on this day? */
+export function notStartedOn(r: Pick<Routine, 'pauses'>, day: string): boolean {
+  const s = startDay(r);
+  return s !== null && day < s;
+}
+
+/**
+ * Set the start date (YYYY-MM-DD): days before it are skipped. A start on or
+ * before today, or null, removes a start that is still to come; one that has
+ * passed stays, so its days keep not counting as missed.
+ */
+export function applyStart(pauses: Pause[], start: string | null, today: Date): Pause[] {
+  const t = dayKey(today);
+  const old = pauses.find(isStartPause);
+  const oldStart = old ? dayKey(addDays(parseDay(old.to!), 1)) : null;
+  if (oldStart !== null && oldStart <= t) return pauses; // already started: history
+  const rest = pauses.filter((p) => !isStartPause(p));
+  if (!start || start <= t) return rest;
+  return [{ from: START_FROM, to: dayKey(addDays(parseDay(start), -1)) }, ...rest];
+}
+
 export function applyPause(pauses: Pause[], paused: boolean, today: Date): Pause[] {
   const t = dayKey(today);
   const y = dayKey(addDays(today, -1));

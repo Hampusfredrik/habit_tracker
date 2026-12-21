@@ -230,3 +230,43 @@ describe('matches the design logic (randomised)', () => {
     }
   });
 });
+
+describe('start date', () => {
+  it('skips the days before it, and keeps them skipped once it has passed', async () => {
+    const { applyStart, startDay, notStartedOn, planned, START_FROM } = await import('../lib/routines');
+    const today = new Date(2026, 11, 21); // Monday
+    const p = applyStart([], '2026-12-27', today);
+    expect(p).toEqual([{ from: START_FROM, to: '2026-12-26' }]);
+    const r = { days: [0, 1, 2, 3, 4, 5, 6], target: 1, times: null, pauses: p };
+    expect(startDay(r)).toBe('2026-12-27');
+    expect(notStartedOn(r, '2026-12-26')).toBe(true);
+    expect(planned(r, new Date(2026, 11, 26))).toBe(false);
+    expect(planned(r, new Date(2026, 11, 27))).toBe(true);
+    // Moving it or starting now while it is still to come.
+    expect(applyStart(p, '2026-12-30', today)).toEqual([{ from: START_FROM, to: '2026-12-29' }]);
+    expect(applyStart(p, null, today)).toEqual([]);
+    expect(applyStart(p, '2026-12-21', today)).toEqual([]);
+    // After it has started, the earlier days stay skipped.
+    expect(applyStart(p, null, new Date(2026, 11, 28))).toEqual(p);
+    // A normal pause is left alone.
+    const both = applyStart([{ from: '2026-12-01', to: null }], '2026-12-24', today);
+    expect(both).toContainEqual({ from: '2026-12-01', to: null });
+    expect(startDay({ pauses: both })).toBe('2026-12-24');
+  });
+
+  it('saves a new routine that starts later and counts from that day', async () => {
+    const { saveRoutine } = await import('../data/routines');
+    const { db } = await import('../db');
+    const { routineStart } = await import('../lib/overview');
+    const { dayKey } = await import('../lib/dates');
+    const today = new Date(2026, 11, 21);
+    const id = await saveRoutine({ name: 'Löpning', days: [6], target: 1, times: null, paused: false, startsOn: '2026-12-27' }, today);
+    const r = (await db.routines.get(id))!;
+    expect(dayKey(routineStart(r, new Set())!)).toBe('2026-12-27');
+    // Editing without the field keeps the start.
+    await saveRoutine({ name: 'Löpning', days: [5, 6], target: 1, times: null, paused: true }, today, id);
+    const r2 = (await db.routines.get(id))!;
+    expect(r2.pauses).toContainEqual({ from: '0001-01-01', to: '2026-12-26' });
+    expect(r2.pauses.some((p) => p.to === null)).toBe(true);
+  });
+});

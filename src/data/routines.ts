@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type CheckMode, type HabitDB, type Routine, type RoutineCheck, type TimeOverride } from '../db';
 import { loadAccount } from './account';
-import { applyPause, cleanOverrides, resizeTimes, slotKey } from '../lib/routines';
+import { applyPause, applyStart, cleanOverrides, resizeTimes, slotKey } from '../lib/routines';
 
 const nowIso = () => new Date().toISOString();
 export const newId = () => crypto.randomUUID();
@@ -14,6 +14,8 @@ export interface RoutineDraft {
   /** Different times on some weekdays; ignored when times is null. */
   overrides?: TimeOverride[];
   paused: boolean;
+  /** First day (YYYY-MM-DD) when it starts later than today; null or today starts now. Left as it is when missing. */
+  startsOn?: string | null;
   /** When shared: one check for everyone or one each. Left as it is when missing. */
   checkMode?: CheckMode;
 }
@@ -102,7 +104,9 @@ export async function saveRoutine(draft: RoutineDraft, today: Date, editId?: str
     if (editId) {
       const old = await d.routines.get(editId);
       if (!old) throw new Error('Routine not found');
-      await d.routines.put({ ...old, ...base, pauses: applyPause(old.pauses ?? [], draft.paused, today) });
+      const paused = applyPause(old.pauses ?? [], draft.paused, today);
+      const pauses = draft.startsOn === undefined ? paused : applyStart(paused, draft.startsOn, today);
+      await d.routines.put({ ...old, ...base, pauses });
       return editId;
     }
     const last = await d.routines.orderBy('sort').last();
@@ -112,7 +116,7 @@ export async function saveRoutine(draft: RoutineDraft, today: Date, editId?: str
       id,
       household_id: null,
       deleted_at: null,
-      pauses: draft.paused ? applyPause([], true, today) : [],
+      pauses: applyStart(draft.paused ? applyPause([], true, today) : [], draft.startsOn ?? null, today),
       sort: (last?.sort ?? -1) + 1,
       created_at: nowIso(),
     });

@@ -3,7 +3,7 @@ import type { Entry, Routine, Tracker, Variable } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatLongDate, formatShortDate, formatTime } from '../lib/dates';
 import { daySummary, firstEntryDay, fmtAmount, fmtGap, fromFirstLog, fmtMinutes, overall, rangeDays, RANGES, routineStat, trackerStat, type DotState, type RangeDays } from '../lib/overview';
-import { firstCheckDay, scheduleLabel } from '../lib/routines';
+import { firstCheckDay, parseDay, scheduleLabel, startDay } from '../lib/routines';
 import { entryLabel, formatNumber, variableColors } from '../lib/trackers';
 import { ChevronRightIcon, CloseIcon, DownloadIcon, PencilIcon } from './Icons';
 import { ModePicker, StatsSheet } from './StatsSheet';
@@ -90,6 +90,8 @@ export function OverviewScreen(p: Props) {
             meta.push(s.streak > 0 ? sv.overview.streakNow(s.streak) : sv.overview.noStreak);
             if (s.best > 0) meta.push(sv.overview.best(s.best));
             if (s.paused) meta.unshift(sv.overview.paused);
+            const st0 = startDay(r);
+            if (st0 && st0 > dayKey(p.today)) meta.unshift(sv.routines.startsOn(formatShortDate(parseDay(st0))));
             // Dot size by how many days are shown, so a short history isn't tiny.
             const n = s.dots.length;
             const g = GRID[n <= 7 ? 7 : n <= 30 ? 30 : 90];

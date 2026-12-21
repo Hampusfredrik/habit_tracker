@@ -4,7 +4,7 @@
 
 import type { Entry, Routine, Variable } from '../db';
 import { addDays, dayKey } from './dates';
-import { bestStreak, countDone, firstCheckDay, isPausedNow, planned, streak, type SlotMap } from './routines';
+import { bestStreak, countDone, firstCheckDay, isPausedNow, parseDay, planned, startDay, streak, type SlotMap } from './routines';
 import { amountOf, formatNumber, round2 } from './trackers';
 import { sv } from '../i18n/sv';
 
@@ -85,12 +85,17 @@ export interface RoutineStat {
  * made before created_at existed, the first day anything was checked off.
  * Days before it show as "not planned" instead of "missed".
  */
-export function routineStart(r: Pick<Routine, 'created_at'>, done: SlotMap): Date | null {
+export function routineStart(r: Pick<Routine, 'created_at' | 'pauses'>, done: SlotMap): Date | null {
+  let start: Date | null = null;
   if (r.created_at) {
     const c = new Date(r.created_at);
-    return new Date(c.getFullYear(), c.getMonth(), c.getDate());
+    start = new Date(c.getFullYear(), c.getMonth(), c.getDate());
+  } else {
+    start = firstCheckDay(done);
   }
-  return firstCheckDay(done);
+  // A start date later than that wins.
+  const s = startDay(r);
+  return s && (!start || s > dayKey(start)) ? parseDay(s) : start;
 }
 
 export function routineStat(r: Routine, done: SlotMap, days: Date[], today: Date): RoutineStat {

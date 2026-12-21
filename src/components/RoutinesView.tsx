@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import type { Routine } from '../db';
 import { sv } from '../i18n/sv';
 import { SharedTag } from './SharedInSheet';
-import { dayKey, isSameDay } from '../lib/dates';
-import { byFirstTime, isDone, isPausedOn, planned, scheduleLabel, slotsOf, streak, timesFor } from '../lib/routines';
+import { dayKey, formatShortDate, isSameDay } from '../lib/dates';
+import { byFirstTime, isDone, isPausedOn, notStartedOn, parseDay, planned, scheduleLabel, slotsOf, startDay, streak, timesFor } from '../lib/routines';
 import { setSlot, useOthersDone } from '../data/routines';
 import { personName, useContacts, type Contact } from '../sync/contacts';
 import { useSharedPeople } from '../sync/controller';
@@ -119,7 +119,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
           {others.map((r) => (
             <button type="button" key={r.id} className="other-row" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
               <span className="other-name">{r.name}<SharedTag item={r} shared={r.id in people} /></span>
-              <span className="other-sched">{isPausedOn(r, day) ? sv.routines.paused : scheduleLabel(r.days)}</span>
+              <span className="other-sched">{notStartedOn(r, day) ? sv.routines.startsOn(formatShortDate(parseDay(startDay(r)!))) : isPausedOn(r, day) ? sv.routines.paused : scheduleLabel(r.days)}</span>
             </button>
           ))}
         </div>
