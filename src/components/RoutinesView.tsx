@@ -3,8 +3,8 @@ import type { Routine } from '../db';
 import { sv } from '../i18n/sv';
 import { SharedTag } from './SharedInSheet';
 import { dayKey, formatShortDate, isSameDay } from '../lib/dates';
-import { byFirstTime, isDone, isPausedOn, notStartedOn, parseDay, planned, scheduleLabel, slotsOf, startDay, streak, timesFor } from '../lib/routines';
-import { setSlot, useOthersDone } from '../data/routines';
+import { byFirstTime, isDone, isPausedOn, notStartedOn, parseDay, planned, scheduleLabel, slotKey, slotsOf, startDay, streak, timesFor } from '../lib/routines';
+import { setSlot, setStep, useOthersDone, useSteps } from '../data/routines';
 import { personName, useContacts, type Contact } from '../sync/contacts';
 import { useSharedPeople } from '../sync/controller';
 import type { Person } from '../sync/remote';
@@ -42,6 +42,13 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
   const contacts = useContacts();
   const othersFor = (r: Routine) => (r.check_mode === 'each' ? people[r.id] ?? [] : []);
   const others_ = (r: Routine) => <OthersLine r={r} people={othersFor(r)} done={othersDone?.get(r.id)} selected={selected} contacts={contacts} />;
+  // Main routines with delrutiner: their steps, checked one by one.
+  const stepsMap = useSteps();
+  const stepsOf = (r: Routine) => stepsMap?.get(r.id) ?? [];
+  const group = (r: Routine, finished: boolean) => (
+    <GroupRow key={r.id} r={r} steps={stepsOf(r)} done={done} day={day} finished={finished} shared={r.id in people}
+      streakN={streak(r, slotsFor(r), selected)} onEdit={onEdit} others={others_(r)} />
+  );
 
   return (
     <>
@@ -56,7 +63,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
       )}
 
       <div className="stack">
-        {active.map((r) => (
+        {active.map((r) => stepsOf(r).length ? group(r, false) : (
           <RoutineRow key={r.id} shared={r.id in people} r={r} times={timesFor(r, selected)} slots={slotsOf(r, slotsFor(r), selected)} streakN={streak(r, slotsFor(r), selected)}
             isToday={isToday} onToggle={toggle} onEdit={onEdit} others={others_(r)} />
         ))}
@@ -84,6 +91,7 @@ export function RoutinesView({ routines, done, selected, today, onEdit }: Props)
           {showFinished && (
             <div className="stack-tight">
               {finished.map((r) => {
+                if (stepsOf(r).length) return group(r, true);
                 const slots = slotsOf(r, slotsFor(r), selected);
                 const n = streak(r, slotsFor(r), selected);
                 const multi = r.target > 1;
@@ -212,6 +220,62 @@ function RoutineRow({ r, times, slots, streakN, isToday, onToggle, onEdit, other
         )}
       </div>
       {hasChips && <TimeChips r={r} times={times} slots={slots} onToggle={onToggle} indent={60} />}
+    </div>
+  );
+}
+
+interface GroupProps {
+  r: Routine;
+  steps: Routine[];
+  done: Map<string, Set<string>>;
+  day: string;
+  finished: boolean;
+  streakN: number;
+  onEdit: (r: Routine) => void;
+  others?: ReactNode;
+  shared?: boolean;
+}
+
+/** A main routine with delrutiner: its name and progress, then one check per step. */
+function GroupRow({ r, steps, done, day, finished, streakN, onEdit, others, shared }: GroupProps) {
+  const on = steps.map((s) => !!done.get(s.id)?.has(slotKey(day, 0)));
+  const c = on.filter(Boolean).length;
+  const all = c >= steps.length;
+  return (
+    <div className={'card row-card group-card' + (finished ? ' finished' : '')}>
+      <div className="row-main">
+        <span className="check-btn group-check" role="img" aria-label={sv.routines.ariaGroup(r.name, c, steps.length)}>
+          <span className={'box' + (all ? ' on' : c > 0 ? ' partial' : '')}>
+            {all ? <CheckIcon size={18} color="var(--on-accent)" /> : c > 0 ? <span className="box-num">{c}</span> : null}
+          </span>
+        </span>
+        <button type="button" className="row-open" aria-label={sv.routines.ariaEdit(r.name)} onClick={() => onEdit(r)}>
+          <span className="row-text">
+            <span className={'row-name' + (all ? ' struck' : '')}>{r.name}<SharedTag item={r} shared={shared} /></span>
+            <span className="row-sub">
+              {r.times?.[0] && (
+                <>
+                  <span className="row-time"><ClockIcon />{r.times[0]}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span>{sv.routines.stepsOf(c, steps.length)}</span>
+            </span>
+            {others}
+          </span>
+          {streakN > 0 && <span className={'streak' + (all ? ' on' : '')}>{sv.routines.streak(streakN)}</span>}
+        </button>
+      </div>
+      <div className="steps" role="group" aria-label={sv.routines.ariaSteps(r.name)}>
+        {steps.map((s, i) => (
+          <button key={s.id} type="button" className="step" aria-pressed={on[i]}
+            aria-label={on[i] ? sv.routines.ariaDone(s.name) : sv.routines.ariaNotDone(s.name)}
+            onClick={() => void setStep(s.id, day, !on[i])}>
+            <span className={'box small' + (on[i] ? ' on' : '')}>{on[i] && <CheckIcon size={15} color="var(--on-accent)" />}</span>
+            <span className={'step-name' + (on[i] ? ' struck' : '')}>{s.name}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

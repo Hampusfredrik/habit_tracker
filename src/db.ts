@@ -34,6 +34,12 @@ export interface Routine extends SyncFields {
   created_at?: string;
   /** When shared: one check for everyone ('shared', the default) or one each ('each'). */
   check_mode?: CheckMode;
+  /**
+   * Set on a delrutin (step): the main routine it belongs to. A step follows its
+   * main routine's days and pauses, is checked once a day, and the main routine
+   * counts as done when all its steps are. Missing or null on ordinary routines.
+   */
+  parent_id?: string | null;
 }
 
 export type CheckMode = 'shared' | 'each';

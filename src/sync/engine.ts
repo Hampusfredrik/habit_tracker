@@ -19,7 +19,7 @@ const SHARED_WRITABLE: ReadonlySet<LocalTable> = new Set(['routineChecks', 'entr
 export const TABLES: { local: LocalTable; remote: RemoteTable; columns: string[]; timestamps: string[] }[] = [
   {
     local: 'routines', remote: 'habit_routines',
-    columns: ['id', 'household_id', 'name', 'days', 'target', 'times', 'time_overrides', 'pauses', 'sort', 'created_at', 'check_mode', 'updated_at', 'deleted_at'],
+    columns: ['id', 'household_id', 'name', 'days', 'target', 'times', 'time_overrides', 'pauses', 'sort', 'created_at', 'check_mode', 'parent_id', 'updated_at', 'deleted_at'],
     timestamps: ['created_at', 'updated_at', 'deleted_at'],
   },
   {

@@ -116,6 +116,19 @@ button{cursor:pointer}
 .icon-btn.accent{color:var(--accent)}
 .icon-btn.outline{border:1.5px solid var(--line2);background:var(--card)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px 60px}
+/* Main routine with delrutiner */
+.group-check{cursor:default}
+.group-card.finished .row-open{color:var(--muted)}
+.steps{display:flex;flex-direction:column;padding:0 12px 10px 52px}
+.step{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border:none;background:none;border-radius:12px;text-align:left;color:var(--ink);font-size:16px}
+.step + .step{border-top:1px solid var(--line)}
+.step .box.small{border:2px solid var(--line3)}
+.step .box.small.on{border-color:var(--accent)}
+.step-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.step-name.struck{color:var(--muted);text-decoration:line-through}
+.step-edit{display:flex;align-items:center;gap:8px}
+.step-edit .input{flex:1;min-width:0}
+.steps-edit{display:flex;flex-direction:column;gap:10px;padding:0 16px 14px}
 .chip{display:flex;align-items:center;gap:5px;height:44px;padding:0 14px;border-radius:22px;font-size:15px;font-weight:600;background:var(--card);color:var(--ink2);border:1.5px solid var(--line2)}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 

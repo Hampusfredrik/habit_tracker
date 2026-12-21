@@ -3,7 +3,7 @@ import type { CheckMode, Routine, TimeOverride } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatLongDate, WEEKDAY_LETTERS } from '../lib/dates';
 import { isPausedNow, ordinal, parseDay, resizeTimes, startDay } from '../lib/routines';
-import { deleteRoutine, restoreRoutine, saveRoutine, type RoutineDraft } from '../data/routines';
+import { deleteRoutine, restoreRoutine, saveRoutine, useSteps, type RoutineDraft, type StepDraft } from '../data/routines';
 import { showToast } from '../lib/toast';
 import { MinusIcon, SmallPlusIcon } from './Icons';
 import { ShareSection, shareAfterSave } from './ShareSection';
@@ -53,6 +53,14 @@ export function RoutineSheet({ routine, today, initialName = '', onClose, onSave
   const [mode, setMode] = useState<CheckMode>(routine?.check_mode ?? 'shared');
   const [pending, setPending] = useState<string[]>([]);
   const [reminder, setReminder] = useState<Reminder | null>(null);
+  // Delrutiner: null until the saved ones have loaded.
+  const allSteps = useSteps();
+  const [steps, setSteps] = useState<StepDraft[] | null>(routine ? null : []);
+  useEffect(() => {
+    if (steps === null && routine && allSteps) setSteps((allSteps.get(routine.id) ?? []).map((r) => ({ id: r.id, name: r.name })));
+  }, [steps, routine, allSteps]);
+  const hasSteps = !!steps?.some((s) => s.name.trim());
+  const setStepAt = (i: number, name: string) => setSteps((x) => (x ?? []).map((s, j) => (j === i ? { ...s, name } : s)));
   const editing = !!routine;
   // Start date: for a new routine, or one that hasn't started yet.
   const todayKey = dayKey(today);
@@ -76,6 +84,12 @@ export function RoutineSheet({ routine, today, initialName = '', onClose, onSave
     }));
   };
 
+  // A routine with delrutiner is done once a day.
+  useEffect(() => {
+    if (hasSteps && d.target !== 1) setTarget(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasSteps, d.target]);
+
   const save = async () => {
     if (!valid || busy) return;
     setBusy(true);
@@ -83,6 +97,7 @@ export function RoutineSheet({ routine, today, initialName = '', onClose, onSave
       const draft: RoutineDraft = {
         name: d.name, days: d.days, target: d.target, times: d.timeOn ? d.timeList : null, overrides: d.overrides, paused: d.paused,
         checkMode: mode,
+        ...(steps ? { steps } : {}),
         ...(canStart ? { startsOn: later ? start : null } : {}),
       };
       const id = await saveRoutine(draft, today, routine?.id);
@@ -149,6 +164,32 @@ export function RoutineSheet({ routine, today, initialName = '', onClose, onSave
           </div>
         </div>
 
+        <div className="group-box">
+          <div className="group-row">
+            <span className="row-labels">
+              <span className="row-label">{sv.sheet.stepsTitle}</span>
+              <span className="hint">{hasSteps ? sv.sheet.stepsHint : sv.sheet.stepsEmpty}</span>
+            </span>
+          </div>
+          <div className="steps-edit">
+            {(steps ?? []).map((s, i) => (
+              <div key={s.id ?? `new-${i}`} className="step-edit">
+                <input className="input small" type="text" value={s.name} placeholder={sv.sheet.stepPlaceholder} aria-label={sv.sheet.stepLabel(i + 1)}
+                  enterKeyHint="done" autoComplete="off" maxLength={200} onChange={(e) => setStepAt(i, e.target.value)} />
+                <button type="button" className="icon-btn outline" aria-label={sv.sheet.removeStep(s.name.trim())}
+                  onClick={() => setSteps((x) => (x ?? []).filter((_, j) => j !== i))}>
+                  <MinusIcon />
+                </button>
+              </div>
+            ))}
+            {steps && (
+              <button type="button" className="add-dashed" onClick={() => setSteps((x) => [...(x ?? []), { name: '' }])}>
+                <SmallPlusIcon /> {sv.sheet.addStep}
+              </button>
+            )}
+          </div>
+        </div>
+
         {canStart && (
           <div className="group-box">
             <div className="group-row">
@@ -166,13 +207,13 @@ export function RoutineSheet({ routine, today, initialName = '', onClose, onSave
           <div className="group-row">
             <span className="row-labels">
               <span className="row-label">{sv.sheet.timesPerDay}</span>
-              <span className="hint">{d.target > 1 ? sv.sheet.targetHintMany(d.target) : sv.sheet.targetHintOne}</span>
+              <span className="hint">{hasSteps ? sv.sheet.onceWithSteps : d.target > 1 ? sv.sheet.targetHintMany(d.target) : sv.sheet.targetHintOne}</span>
             </span>
-            <div className="stepper">
+            {!hasSteps && <div className="stepper">
               <button type="button" className="step-btn" aria-label={sv.sheet.fewer} disabled={d.target <= 1} onClick={() => setTarget(d.target - 1)}><MinusIcon /></button>
               <span className="step-val" aria-live="polite">{d.target}</span>
               <button type="button" className="step-btn" aria-label={sv.sheet.more} disabled={d.target >= 12} onClick={() => setTarget(d.target + 1)}><SmallPlusIcon /></button>
-            </div>
+            </div>}
           </div>
           <div className="divider" />
           <div className="group-row">

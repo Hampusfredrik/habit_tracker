@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type CheckMode, type HabitDB, type Routine, type RoutineCheck, type TimeOverride } from '../db';
 import { loadAccount } from './account';
 import { applyPause, applyStart, cleanOverrides, resizeTimes, slotKey } from '../lib/routines';
+import { dayKey } from '../lib/dates';
 
 const nowIso = () => new Date().toISOString();
 export const newId = () => crypto.randomUUID();
@@ -18,11 +19,34 @@ export interface RoutineDraft {
   startsOn?: string | null;
   /** When shared: one check for everyone or one each. Left as it is when missing. */
   checkMode?: CheckMode;
+  /** Delrutiner, in order (id for ones that exist). Left as they are when missing; [] removes them all. */
+  steps?: StepDraft[];
 }
 
-/** Live list of routines that aren't deleted, in their saved order. */
+export interface StepDraft {
+  id?: string;
+  name: string;
+}
+
+/** Live list of main routines (not steps) that aren't deleted, in their saved order. */
 export function useRoutines(): Routine[] | undefined {
-  return useLiveQuery(async () => (await db.routines.orderBy('sort').toArray()).filter((r) => !r.deleted_at), []);
+  return useLiveQuery(async () => (await db.routines.orderBy('sort').toArray()).filter((r) => !r.deleted_at && !r.parent_id), []);
+}
+
+/** Live map: main routine id → its delrutiner that aren't deleted, in order. */
+export function useSteps(): Map<string, Routine[]> | undefined {
+  return useLiveQuery(async () => loadSteps(db), []);
+}
+
+export async function loadSteps(d: HabitDB): Promise<Map<string, Routine[]>> {
+  const map = new Map<string, Routine[]>();
+  for (const r of await d.routines.orderBy('sort').toArray()) {
+    if (!r.parent_id || r.deleted_at) continue;
+    const list = map.get(r.parent_id) ?? [];
+    list.push(r);
+    map.set(r.parent_id, list);
+  }
+  return map;
 }
 
 /** Live map: routine id → set of `${day}|${slot}` that are done. */
@@ -88,7 +112,9 @@ function countsFor(c: RoutineCheck, mode: CheckMode, me: string | null): boolean
 /** Create a routine (editId undefined) or update one. Returns its id. */
 export async function saveRoutine(draft: RoutineDraft, today: Date, editId?: string, d: HabitDB = db): Promise<string> {
   const days = [...draft.days].sort((a, b) => a - b);
-  const target = Math.min(12, Math.max(1, Math.round(draft.target)));
+  const steps = draft.steps?.map((s) => ({ ...s, name: s.name.trim() })).filter((s) => s.name);
+  // A main routine with delrutiner is done once a day, when all its steps are.
+  const target = steps?.length ? 1 : Math.min(12, Math.max(1, Math.round(draft.target)));
   const times = draft.times && draft.times.length ? resizeTimes(draft.times, target) : null;
   const base = {
     name: draft.name.trim(),
@@ -100,39 +126,88 @@ export async function saveRoutine(draft: RoutineDraft, today: Date, editId?: str
     updated_at: nowIso(),
     dirty: 1 as const,
   };
-  return d.transaction('rw', d.routines, async () => {
+  const id = await d.transaction('rw', d.routines, async () => {
+    let saved: Routine;
     if (editId) {
       const old = await d.routines.get(editId);
       if (!old) throw new Error('Routine not found');
       const paused = applyPause(old.pauses ?? [], draft.paused, today);
       const pauses = draft.startsOn === undefined ? paused : applyStart(paused, draft.startsOn, today);
-      await d.routines.put({ ...old, ...base, pauses });
-      return editId;
+      saved = { ...old, ...base, pauses };
+      await d.routines.put(saved);
+    } else {
+      const last = await d.routines.orderBy('sort').last();
+      saved = {
+        ...base,
+        id: newId(),
+        household_id: null,
+        deleted_at: null,
+        pauses: applyStart(draft.paused ? applyPause([], true, today) : [], draft.startsOn ?? null, today),
+        sort: (last?.sort ?? -1) + 1,
+        created_at: nowIso(),
+      };
+      await d.routines.add(saved);
     }
-    const last = await d.routines.orderBy('sort').last();
-    const id = newId();
-    await d.routines.add({
-      ...base,
-      id,
-      household_id: null,
-      deleted_at: null,
-      pauses: applyStart(draft.paused ? applyPause([], true, today) : [], draft.startsOn ?? null, today),
-      sort: (last?.sort ?? -1) + 1,
-      created_at: nowIso(),
-    });
-    return id;
+    if (steps) await saveSteps(d, saved, steps);
+    return saved.id;
+  });
+  // Steps added or removed can change whether the main routine is done today.
+  if (steps) await syncMain(id, dayKey(today), d);
+  return id;
+}
+
+/** Make the main routine's delrutiner match the list: update, add and soft delete. Runs inside a transaction on routines. */
+async function saveSteps(d: HabitDB, main: Routine, steps: StepDraft[]): Promise<void> {
+  const t = nowIso();
+  const old = (await d.routines.toArray()).filter((r) => r.parent_id === main.id && !r.deleted_at);
+  const keep = new Set(steps.map((s) => s.id).filter(Boolean));
+  for (const r of old) if (!keep.has(r.id)) await d.routines.update(r.id, { deleted_at: t, updated_at: t, dirty: 1 });
+  // A step follows its main routine: same days, pauses, household and check mode; once a day, no time.
+  const follow = {
+    days: [...main.days], target: 1, times: null, time_overrides: [], pauses: (main.pauses ?? []).map((p) => ({ ...p })),
+    check_mode: main.check_mode ?? 'shared', household_id: main.household_id, parent_id: main.id, updated_at: t, dirty: 1 as const,
+  };
+  for (const [i, s] of steps.entries()) {
+    const cur = s.id ? old.find((r) => r.id === s.id) : undefined;
+    if (cur) await d.routines.put({ ...cur, ...follow, name: s.name, sort: i });
+    else await d.routines.add({ ...follow, id: newId(), name: s.name, sort: i, deleted_at: null, created_at: t });
+  }
+}
+
+/** Soft delete (kept for sync; hidden everywhere). A main routine's delrutiner go with it. */
+export async function deleteRoutine(id: string, d: HabitDB = db): Promise<void> {
+  const t = nowIso();
+  await d.transaction('rw', d.routines, async () => {
+    await d.routines.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
+    await d.routines.filter((r) => r.parent_id === id && !r.deleted_at).modify({ deleted_at: t, updated_at: t, dirty: 1 });
   });
 }
 
-/** Soft delete (kept for sync; hidden everywhere). */
-export async function deleteRoutine(id: string, d: HabitDB = db): Promise<void> {
+/** Undo a delete (Ångra), with the delrutiner that were deleted with it. */
+export async function restoreRoutine(id: string, d: HabitDB = db): Promise<void> {
   const t = nowIso();
-  await d.routines.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
+  await d.transaction('rw', d.routines, async () => {
+    const gone = (await d.routines.get(id))?.deleted_at;
+    await d.routines.update(id, { deleted_at: null, updated_at: t, dirty: 1 });
+    if (gone) await d.routines.filter((r) => r.parent_id === id && r.deleted_at === gone).modify({ deleted_at: null, updated_at: t, dirty: 1 });
+  });
 }
 
-/** Undo a delete (Ångra). */
-export async function restoreRoutine(id: string, d: HabitDB = db): Promise<void> {
-  await d.routines.update(id, { deleted_at: null, updated_at: nowIso(), dirty: 1 });
+/** Check or uncheck a delrutin on a day; the main routine is then done if all its steps are. */
+export async function setStep(stepId: string, day: string, done: boolean, d: HabitDB = db): Promise<void> {
+  await setSlot(stepId, day, 0, done, d);
+  const mainId = (await d.routines.get(stepId))?.parent_id;
+  if (mainId) await syncMain(mainId, day, d);
+}
+
+/** Set the main routine's own check for a day from its steps (nothing to do if it has none). */
+export async function syncMain(mainId: string, day: string, d: HabitDB = db): Promise<void> {
+  const steps = (await loadSteps(d)).get(mainId);
+  if (!steps?.length) return;
+  const done = await loadDoneSlots(d);
+  const all = steps.every((s) => done.get(s.id)?.has(slotKey(day, 0)));
+  const now = !!done.get(mainId)?.has(slotKey(day, 0));
+  if (all !== now) await setSlot(mainId, day, 0, all, d);
 }
 
 /**
