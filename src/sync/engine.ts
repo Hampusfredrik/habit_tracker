@@ -24,8 +24,8 @@ export const TABLES: { local: LocalTable; remote: RemoteTable; columns: string[]
   },
   {
     local: 'trackers', remote: 'habit_trackers',
-    columns: ['id', 'household_id', 'name', 'combine', 'sort', 'updated_at', 'deleted_at'],
-    timestamps: ['updated_at', 'deleted_at'],
+    columns: ['id', 'household_id', 'name', 'combine', 'sort', 'archived_at', 'updated_at', 'deleted_at'],
+    timestamps: ['archived_at', 'updated_at', 'deleted_at'],
   },
   {
     local: 'variables', remote: 'habit_variables',

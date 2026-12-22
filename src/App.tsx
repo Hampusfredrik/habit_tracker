@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sv } from './i18n/sv';
 import { requestPersistence } from './db';
 import type { Routine, Tracker } from './db';
@@ -6,6 +6,7 @@ import { dayKey, formatLongDate, startOfDay, weekWindow } from './lib/dates';
 import { useEntries, useTimers, useTrackers, useVariables } from './data/trackers';
 import { useNow } from './lib/useNow';
 import { TrackersView } from './components/TrackersView';
+import { ArchivedTrackers } from './components/ArchivedTrackers';
 import { TrackerSheet } from './components/TrackerSheet';
 import { WeekStrip } from './components/WeekStrip';
 import { ChevronLeftIcon } from './components/Icons';
@@ -74,7 +75,10 @@ export default function App() {
   const variables = useVariables();
   const entries = useEntries();
   const timers = useTimers() ?? {};
-  const trackerCount = trackers?.length ?? 0;
+  // Archived trackers are hidden everywhere but in their own section at the end of the Trackers tab.
+  const activeTrackers = useMemo(() => trackers?.filter((t) => !t.archived_at), [trackers]);
+  const archivedTrackers = useMemo(() => trackers?.filter((t) => !!t.archived_at) ?? [], [trackers]);
+  const trackerCount = activeTrackers?.length ?? 0;
   const anyTimer = Object.keys(timers).length > 0;
   // Tick every second while a timer runs (elapsed time), otherwise every 30 s ("2 min sedan").
   const now = useNow(anyTimer ? 1000 : 30_000);
@@ -145,9 +149,9 @@ export default function App() {
 
   // A tracker screen whose tracker was deleted closes itself.
   useEffect(() => {
-    if (openTracker && trackers && !trackers.some((t) => t.id === openTracker)) setOpenTracker(null);
-  }, [openTracker, trackers]);
-  const openTrackerObj = trackers?.find((t) => t.id === openTracker);
+    if (openTracker && activeTrackers && !activeTrackers.some((t) => t.id === openTracker)) setOpenTracker(null);
+  }, [openTracker, activeTrackers]);
+  const openTrackerObj = activeTrackers?.find((t) => t.id === openTracker);
   const exportTracker = exportId ? trackers?.find((t) => t.id === exportId) : undefined;
   const routineCount = routines?.length ?? 0;
 
@@ -205,12 +209,13 @@ export default function App() {
                 doneDays={doneDays}
               />
             )}
-            {trackers && variables && entries && trackerCount > 0 && (
-              <TrackersView trackers={trackers} variables={variables} entries={entries} timers={timers} selected={selected} now={now}
+            {activeTrackers && variables && entries && trackerCount > 0 && (
+              <TrackersView trackers={activeTrackers} variables={variables} entries={entries} timers={timers} selected={selected} now={now}
                 dark={dark} openId={openTrackerObj ? openTrackerObj.id : null}
                 onOpen={(id) => setOpenTracker(id)} onEdit={(t) => setSheet({ kind: 'tracker', item: t })} />
             )}
             {trackers && trackerCount === 0 && <EmptyState title={sv.empty.trackersTitle} body={sv.empty.trackersBody} />}
+            {!openTrackerObj && <ArchivedTrackers trackers={archivedTrackers} onEdit={(t) => setSheet({ kind: 'tracker', item: t })} />}
           </>
         )}
         {tab === 'oversikt' && (
@@ -222,7 +227,7 @@ export default function App() {
               </>
             )}
             {routines && doneSlots && trackers && variables && entries && routineCount + trackerCount > 0 && (
-              <OverviewScreen routines={routines} done={doneSlots} trackers={trackers} variables={variables} entries={entries}
+              <OverviewScreen routines={routines} done={doneSlots} trackers={activeTrackers ?? []} variables={variables} entries={entries}
                 today={today} dark={dark}
                 onEditRoutine={(r) => setSheet({ kind: 'routine', item: r })}
                 onEditTracker={(t) => setSheet({ kind: 'tracker', item: t })}

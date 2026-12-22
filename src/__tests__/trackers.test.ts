@@ -185,3 +185,21 @@ describe('storage', () => {
     await d2.delete();
   });
 });
+
+describe('archiving a tracker', () => {
+  it('hides it with a time, brings it back, and syncs the field', async () => {
+    const { db } = await import('../db');
+    const { saveTracker, archiveTracker } = await import('../data/trackers');
+    const { TABLES, toRemote } = await import('../sync/engine');
+    const id = await saveTracker({ name: 'Gammal', combine: false, variables: [{ label: 'Gånger', type: 'count' }] } as never);
+    await archiveTracker(id, true);
+    const t = (await db.trackers.get(id))!;
+    expect(t.archived_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(t.dirty).toBe(1);
+    const table = TABLES.find((x) => x.local === 'trackers')!;
+    expect(toRemote(table, t as never).archived_at).toBe(t.archived_at);
+    await archiveTracker(id, false);
+    expect((await db.trackers.get(id))!.archived_at).toBeNull();
+    expect(toRemote(table, (await db.trackers.get(id)) as never).archived_at).toBeNull();
+  });
+});

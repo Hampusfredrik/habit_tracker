@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import type { Tracker, Variable, VariableType } from '../db';
 import { sv } from '../i18n/sv';
 import { MAX_VARIABLES, VARIABLE_TYPES, variableColors } from '../lib/trackers';
-import { deleteTracker, restoreTracker, saveTracker, type VariableDraft } from '../data/trackers';
+import { archiveTracker, deleteTracker, restoreTracker, saveTracker, type VariableDraft } from '../data/trackers';
 import { showToast } from '../lib/toast';
 import { ChevronDownIcon, CloseIcon, SmallPlusIcon, SlidersIcon } from './Icons';
 import { Switch } from './RoutineSheet';
@@ -157,6 +157,21 @@ export function TrackerSheet({ tracker, variables, dark, initialName = '', onClo
         <button type="button" className="btn-primary" disabled={!valid || busy} onClick={save}>
           {editing ? sv.sheet.saveChanges : sv.trackerSheet.addTracker}
         </button>
+        {editing && (
+          <>
+            <button type="button" className="btn-outline" onClick={async () => {
+              const t = tracker!;
+              const on = !t.archived_at;
+              await archiveTracker(t.id, on);
+              onClose();
+              if (on) showToast(sv.archive.archived(t.name), { label: sv.undo.undo, run: () => archiveTracker(t.id, false) });
+              else showToast(sv.archive.restored(t.name));
+            }}>
+              {tracker!.archived_at ? sv.archive.unarchiveTracker : sv.archive.archiveTracker}
+            </button>
+            {!tracker!.archived_at && <span className="hint center">{sv.archive.sheetHint}</span>}
+          </>
+        )}
         {editing && (
           <button type="button" className="btn-danger-link" onClick={async () => {
             if (!confirmDelete) return setConfirmDelete(true);

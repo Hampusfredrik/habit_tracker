@@ -59,6 +59,8 @@ export interface Tracker extends SyncFields {
   name: string;
   combine: boolean;
   sort: number;
+  /** When it was archived (hidden but kept), or null/missing if in use. */
+  archived_at?: string | null;
 }
 
 export type VariableType = 'count' | 'number' | 'duration' | 'binary' | 'ordinal' | 'text';

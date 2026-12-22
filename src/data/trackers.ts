@@ -93,6 +93,12 @@ export async function deleteTracker(id: string, d: HabitDB = db): Promise<void> 
   await d.trackers.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
 }
 
+/** Archive a tracker (hidden, kept with its entries), or bring it back. */
+export async function archiveTracker(id: string, archived: boolean, d: HabitDB = db): Promise<void> {
+  const t = nowIso();
+  await d.trackers.update(id, { archived_at: archived ? t : null, updated_at: t, dirty: 1 });
+}
+
 /** Undo a delete (Ångra). */
 export async function restoreTracker(id: string, d: HabitDB = db): Promise<void> {
   await d.trackers.update(id, { deleted_at: null, updated_at: nowIso(), dirty: 1 });
