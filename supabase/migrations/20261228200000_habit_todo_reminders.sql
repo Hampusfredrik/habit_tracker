@@ -63,13 +63,14 @@ begin
     -- sees the reminder already sent and skips it (no double notifications).
     insert into public.habit_todo_reminders_sent as s (todo_id, sent_for)
     select d.todo_id, d.remind_at from public.habit_due_todo_reminders() d
-    on conflict (todo_id) do update set sent_for = excluded.sent_for
+    -- By constraint name: plain "todo_id" would be ambiguous with the result column.
+    on conflict on constraint habit_todo_reminders_sent_pkey do update set sent_for = excluded.sent_for
       where s.sent_for is distinct from excluded.sent_for
-    returning s.todo_id
+    returning s.todo_id as tid
   )
   select ps.endpoint, ps.p256dh, ps.auth, t.id, t.title, t.due_time, t.remind_before::integer
   from due d
-  join public.habit_todos t on t.id = d.todo_id
+  join public.habit_todos t on t.id = d.tid
   join public.habit_members m on m.household_id = t.household_id
   join public.habit_push_subscriptions ps on ps.user_id = m.user_id;
 end;
