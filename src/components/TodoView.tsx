@@ -3,7 +3,7 @@ import type { Todo, TodoCategory } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatShortDate, formatWeekday, addDays } from '../lib/dates';
 import { parseDay } from '../lib/routines';
-import { doneTodos, isLate, subtasksByParent, todoLists, TODO_SORTS } from '../lib/todos';
+import { doneTodos, isLate, subtasksByParent, todoLists, TODO_SORTS, type TodoSort } from '../lib/todos';
 import { clearDone, restoreTodos, setTodoDone, undoDone, useTodoCollapsed, useTodoSort } from '../data/todos';
 import { showToast } from '../lib/toast';
 import { BellIcon, CheckIcon, ChevronDownIcon, ClockIcon, PlusIcon } from './Icons';
@@ -130,15 +130,16 @@ export function TodoView(p: Props) {
       {p.todos.length > 0 && (
         <>
           <div className="todo-tools">
-            <div className="todo-tools-head">
-              <span id="todo-sort" className="label">{sv.todo.sortLabel}</span>
-              <button type="button" className="link-btn strong todo-manage" onClick={p.onManage}>{sv.todo.manage}</button>
-            </div>
-            <div className="seg three" role="group" aria-labelledby="todo-sort">
-              {TODO_SORTS.map((s) => (
-                <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)}>{sv.todo.sorts[s]}</button>
-              ))}
-            </div>
+            <label className="todo-sort">
+              <span className="todo-sort-label">{sv.todo.sortLabel}</span>
+              <span className="todo-sort-pick">
+                <select value={sort} onChange={(e) => setSort(e.target.value as TodoSort)}>
+                  {TODO_SORTS.map((s) => <option key={s} value={s}>{sv.todo.sorts[s]}</option>)}
+                </select>
+                <ChevronDownIcon />
+              </span>
+            </label>
+            <button type="button" className="link-btn strong todo-manage" onClick={p.onManage}>{sv.todo.manage}</button>
           </div>
 
           {openCount === 0 && <p className="hint todo-alldone">{sv.todo.allDone}</p>}

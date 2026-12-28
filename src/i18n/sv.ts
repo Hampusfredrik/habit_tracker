@@ -481,7 +481,7 @@ export const sv = {
     emptyTitle: 'Inget att göra',
     emptyBody: 'Lägg till saker att göra, med eller utan datum. Tryck på + för att börja.',
     allDone: 'Allt är gjort.',
-    sortLabel: 'Ordna efter',
+    sortLabel: 'Ordna:',
     sorts: { due: 'Datum', priority: 'Prioritet', created: 'Senast' } as Record<'due' | 'priority' | 'created', string>,
     filterAria: 'Visa kategori',
     all: 'Alla',

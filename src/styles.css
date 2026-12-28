@@ -428,7 +428,7 @@ button{cursor:pointer}
 /* Att göra */
 .seg.four{grid-template-columns:repeat(4,minmax(0,1fr));border-radius:10px;padding:3px}
 .seg.four button{font-size:13px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 2px}
-.todo-tools{display:flex;flex-direction:column;gap:8px}
+.todo-tools{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .todo-filter{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .todo-filter .chip{height:36px;padding:0 12px;font-size:14px}
 .todo-manage{min-height:36px;padding:0 4px;font-size:14px}
@@ -466,3 +466,7 @@ button{cursor:pointer}
 .todo-list-add{flex:none;color:var(--accent)}
 .todo-list-empty{margin:0;padding:0 4px 4px 34px}
 .todo-tools-head{display:flex;align-items:center;justify-content:space-between}
+.todo-sort{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--muted)}
+.todo-sort-pick{position:relative;display:inline-flex;align-items:center;color:var(--accent)}
+.todo-sort-pick select{appearance:none;-webkit-appearance:none;border:none;background:none;font-size:14px;font-weight:600;color:var(--accent);padding:8px 22px 8px 0;min-height:44px}
+.todo-sort-pick svg{position:absolute;right:0;pointer-events:none;width:16px;height:16px}
