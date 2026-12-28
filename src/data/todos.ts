@@ -228,6 +228,54 @@ export async function deleteCategory(id: string, d: HabitDB = db): Promise<void>
   });
 }
 
+/**
+ * Put a category before another one at the same level (or last when beforeId is null),
+ * and number that level's order again. Returns false if nothing moved.
+ */
+export async function moveCategory(id: string, beforeId: string | null, d: HabitDB = db): Promise<boolean> {
+  if (id === beforeId) return false;
+  const t = nowIso();
+  return d.transaction('rw', d.todoCategories, async () => {
+    const all = (await d.todoCategories.toArray()).filter((c) => !c.deleted_at);
+    const me = all.find((c) => c.id === id);
+    if (!me) return false;
+    const level = (c: TodoCategory) => c.parent_id ?? null;
+    const siblings = all
+      .filter((c) => level(c) === level(me) && c.household_id === me.household_id)
+      .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'sv'));
+    const rest = siblings.filter((c) => c.id !== id);
+    const at = beforeId ? rest.findIndex((c) => c.id === beforeId) : rest.length;
+    if (at < 0) return false;
+    rest.splice(at, 0, me);
+    if (rest.every((c, i) => c.id === siblings[i].id)) return false;
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i].sort !== i) await d.todoCategories.update(rest[i].id, { sort: i, updated_at: t, dirty: 1 });
+    }
+    return true;
+  });
+}
+
+/** Move a to-do, with its subtasks, to another category (null: none). Returns what to undo it with. */
+export async function moveTodo(id: string, categoryId: string | null, d: HabitDB = db): Promise<[string, string | null][]> {
+  const t = nowIso();
+  return d.transaction('rw', d.todos, async () => {
+    const todo = await d.todos.get(id);
+    if (!todo || (todo.category_id ?? null) === categoryId) return [];
+    const rows = [todo, ...(await liveSubtasks(d, id))];
+    const before: [string, string | null][] = rows.map((r) => [r.id, r.category_id ?? null]);
+    for (const r of rows) await d.todos.update(r.id, { category_id: categoryId, updated_at: t, dirty: 1 });
+    return before;
+  });
+}
+
+/** Put to-dos back in the categories they had. */
+export async function undoMove(before: [string, string | null][], d: HabitDB = db): Promise<void> {
+  const t = nowIso();
+  await d.transaction('rw', d.todos, async () => {
+    for (const [id, c] of before) await d.todos.update(id, { category_id: c, updated_at: t, dirty: 1 });
+  });
+}
+
 /** Older subtasks were saved without their to-do's category: give it to them (once, on start). */
 export async function fixSubtaskCategories(d: HabitDB = db): Promise<number> {
   let n = 0;

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HabitDB, type Routine, type Todo, type TodoCategory } from '../db';
-import { addCategory, fixSubtaskCategories, clearDone, deleteCategory, deleteTodo, renameCategory, restoreTodo, restoreTodos, saveTodo, setTodoDone, undoDone } from '../data/todos';
+import { addCategory, moveCategory, moveTodo, undoMove, fixSubtaskCategories, clearDone, deleteCategory, deleteTodo, renameCategory, restoreTodo, restoreTodos, saveTodo, setTodoDone, undoDone } from '../data/todos';
 import { categoryPath, doneTodos, isLate, subtasksByParent, todoLists } from '../lib/todos';
 import { todoBody } from '../../supabase/functions/habit_push/messages';
 import { makeBackup, parseBackup, restoreBackup } from '../data/backup';
@@ -30,6 +30,11 @@ describe('to-do order', () => {
     // No "none" list when everything has a category; one list when there are no categories.
     expect(todoLists([t({ category_id: 'a' })], cats, 'due').map((x) => x.key)).toEqual(['a', 'b', 'e']);
     expect(todoLists([t({ title: 'x' })], [], 'due').map((x) => x.key)).toEqual(['none']);
+  });
+
+  it('lists shared with you come after your own', () => {
+    const cats = [{ ...c('x', 'Delad', 0), household_id: 'other' }, c('a', 'Egen', 5)];
+    expect(todoLists([], cats, 'created', (k) => k.household_id === 'other').map((g) => g.key)).toEqual(['a', 'x']);
   });
 
   it('subcategories are lists inside their category, counted with it', () => {
@@ -192,6 +197,35 @@ describe('to-do data', () => {
     expect(await fixSubtaskCategories(db)).toBe(1);
     expect((await db.todos.get(s1.id))?.category_id).toBe(b);
     expect(await fixSubtaskCategories(db)).toBe(0);
+  });
+
+  it('categories: moved before another one or last, and numbered again', async () => {
+    const a = await addCategory('A', db);
+    const b = await addCategory('B', db);
+    const c = await addCategory('C', db);
+    const order = async () => (await db.todoCategories.toArray()).filter((x) => !x.parent_id).sort((x, y) => x.sort - y.sort).map((x) => x.name).join('');
+    expect(await moveCategory(c, a, db)).toBe(true);
+    expect(await order()).toBe('CAB');
+    expect(await moveCategory(c, null, db)).toBe(true);
+    expect(await order()).toBe('ABC');
+    expect(await moveCategory(a, b, db)).toBe(false); // already there
+    const s1 = await addCategory('s1', db, b);
+    const s2 = await addCategory('s2', db, b);
+    expect(await moveCategory(s2, s1, db)).toBe(true);
+    expect((await db.todoCategories.get(s2))?.sort).toBe(0);
+    expect(await order()).toBe('ABC'); // other levels untouched
+  });
+
+  it('to-dos: moved with their subtasks to another category, and back', async () => {
+    const a = await addCategory('A', db);
+    const b = await addCategory('B', db);
+    const id = await saveTodo({ title: 'X', note: '', categoryId: a, priority: 0, dueDay: null, dueTime: null, subtasks: [{ title: 'x1' }] }, undefined, db);
+    const before = await moveTodo(id, b, db);
+    expect(before).toHaveLength(2);
+    expect((await db.todos.toArray()).every((t) => t.category_id === b)).toBe(true);
+    expect(await moveTodo(id, b, db)).toEqual([]); // already there
+    await undoMove(before, db);
+    expect((await db.todos.toArray()).every((t) => t.category_id === a)).toBe(true);
   });
 
   it('is part of backups, and older backups without it still restore', async () => {

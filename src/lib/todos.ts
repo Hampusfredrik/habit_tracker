@@ -64,9 +64,12 @@ export function sortTodos(todos: Todo[], sort: TodoSort): Todo[] {
  * lists; then those with no category (or one that was removed) if there are any.
  * A subcategory whose category is gone is shown as a category of its own.
  */
-export function todoLists(todos: Todo[], categories: TodoCategory[], sort: TodoSort): TodoList[] {
+export function todoLists(todos: Todo[], categories: TodoCategory[], sort: TodoSort, foreign: (c: TodoCategory) => boolean = () => false): TodoList[] {
   const open = todos.filter((t) => !t.deleted_at && !t.done_at && !t.parent_id);
-  const order = (a: TodoCategory, b: TodoCategory) => a.sort - b.sort || a.name.localeCompare(b.name, 'sv');
+  // Your own lists in your order, then those shared with you in their owner's.
+  const order = (a: TodoCategory, b: TodoCategory) =>
+    Number(foreign(a)) - Number(foreign(b)) || (a.household_id ?? '').localeCompare(b.household_id ?? '') * Number(foreign(a)) ||
+    a.sort - b.sort || a.name.localeCompare(b.name, 'sv');
   const live = categories.filter((c) => !c.deleted_at);
   const ids = new Set(live.map((c) => c.id));
   const isTop = (c: TodoCategory) => !c.parent_id || !ids.has(c.parent_id);

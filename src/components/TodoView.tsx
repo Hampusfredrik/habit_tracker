@@ -1,14 +1,15 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { beforeOrAfter, startDrag } from '../lib/drag';
 import type { Todo, TodoCategory } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatShortDate, formatWeekday, addDays } from '../lib/dates';
 import { parseDay } from '../lib/routines';
 import { doneTodos, isLate, subtasksByParent, todoLists, TODO_SORTS, type TodoList, type TodoSort } from '../lib/todos';
-import { addCategory, CATEGORY_MAX, clearDone, restoreTodos, setTodoDone, undoDone, useTodoCollapsed, useTodoSort } from '../data/todos';
+import { addCategory, CATEGORY_MAX, moveCategory, moveTodo, undoMove, clearDone, restoreTodos, setTodoDone, undoDone, useTodoCollapsed, useTodoSort } from '../data/todos';
 import { useSharedPeople } from '../sync/controller';
 import { isSharedIn, useAccount } from '../data/account';
 import { showToast } from '../lib/toast';
-import { BellIcon, CheckIcon, ChevronDownIcon, ClockIcon, PlusIcon, SharedIcon, SmallPlusIcon } from './Icons';
+import { BellIcon, CheckIcon, ChevronDownIcon, ClockIcon, GripIcon, PlusIcon, SharedIcon, SmallPlusIcon } from './Icons';
 
 interface Props {
   todos: Todo[];
@@ -40,12 +41,77 @@ export function TodoView(p: Props) {
   const [sort, setSort] = useTodoSort();
   const [closed, toggleList] = useTodoCollapsed();
   const [showDone, setShowDone] = useState(false);
-  const lists = todoLists(p.todos, p.categories, sort);
+  const account = useAccount();
+  const foreign = (x: { household_id: string | null }) => isSharedIn(x, account);
+  const lists = todoLists(p.todos, p.categories, sort, foreign);
   const done = doneTodos(p.todos);
   const catName = new Map(p.categories.map((c) => [c.id, c.name]));
   const openCount = lists.reduce((a, g) => a + g.total, 0);
   const people = useSharedPeople();
-  const account = useAccount();
+  const byId = new Map(p.categories.map((c) => [c.id, c]));
+
+  // A to-do can move between your own lists, or between the lists one person shared with you
+  // (its household can't change on the server).
+  const canMoveTo = (t: Todo, catId: string | null): boolean => {
+    const cat = catId ? byId.get(catId) : undefined;
+    if (!cat) return !foreign(t);
+    return foreign(t) === foreign(cat) && (!foreign(t) || cat.household_id === t.household_id);
+  };
+  const dragTodo = (e: PointerEvent<HTMLElement>, t: Todo) => {
+    const source = e.currentTarget;
+    startDrag(e, {
+      label: t.title, hold: 380, source, scroller: source.closest<HTMLElement>('.screen'),
+      target: (under) => {
+        const el = under?.closest<HTMLElement>('[data-drop-cat]');
+        if (!el) return null;
+        const key = el.dataset.dropCat!;
+        const to = key === 'none' ? null : key;
+        const from = t.category_id && byId.has(t.category_id) ? t.category_id : null;
+        return to !== from && canMoveTo(t, to) ? { el, mark: 'drop-into' } : null;
+      },
+      drop: async (el) => {
+        const to = el.dataset.dropCat === 'none' ? null : el.dataset.dropCat!;
+        const before = await moveTodo(t.id, to);
+        if (before.length) showToast(sv.todo.movedTo(t.title, to ? (byId.get(to)?.name ?? '') : sv.todo.noCategory), { label: sv.undo.undo, run: () => undoMove(before) });
+      },
+    });
+  };
+  // Your lists at one level (top, or one category's subcategories), in the order shown.
+  const levelOf = (c: TodoCategory) => c.parent_id ?? 'top';
+  const siblingsOf = (c: TodoCategory): string[] => {
+    const level = levelOf(c);
+    const out: string[] = [];
+    const walk = (ls: TodoList[]) => ls.forEach((g) => {
+      if (g.category && !foreign(g.category) && levelOf(g.category) === level) out.push(g.category.id);
+      walk(g.children);
+    });
+    walk(lists);
+    return out;
+  };
+  const placeCategory = (c: TodoCategory, targetId: string, mark: 'drop-before' | 'drop-after') => {
+    const order = siblingsOf(c).filter((id) => id !== c.id);
+    const i = order.indexOf(targetId);
+    if (i >= 0) void moveCategory(c.id, mark === 'drop-before' ? targetId : (order[i + 1] ?? null));
+  };
+  const dragCategory = (e: PointerEvent<HTMLElement>, c: TodoCategory) => {
+    const source = e.currentTarget.closest<HTMLElement>('.todo-list');
+    startDrag(e, {
+      label: c.name, hold: 0, source, scroller: source?.closest<HTMLElement>('.screen'),
+      target: (under, y) => {
+        const el = under?.closest<HTMLElement>(`[data-cat-level="${levelOf(c)}"]`);
+        return el && el.dataset.catId !== c.id ? { el, mark: beforeOrAfter(el, y) } : null;
+      },
+      drop: (el, mark) => placeCategory(c, el.dataset.catId!, mark === 'drop-before' ? 'drop-before' : 'drop-after'),
+    });
+  };
+  const keyCategory = (e: KeyboardEvent<HTMLElement>, c: TodoCategory) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const order = siblingsOf(c);
+    const i = order.indexOf(c.id);
+    if (e.key === 'ArrowUp' && i > 0) void moveCategory(c.id, order[i - 1]);
+    if (e.key === 'ArrowDown' && i < order.length - 1) void moveCategory(c.id, order[i + 2] ?? null);
+  };
   // With no categories there is one list without a heading.
   const headed = p.categories.length > 0;
 
@@ -68,7 +134,8 @@ export function TodoView(p: Props) {
     const children = subs.get(t.id) ?? [];
     const doneKids = children.filter((s) => !!s.done_at).length;
     return (
-      <div key={t.id} className={'card row-card todo-row' + (isDone ? ' is-done' : '')}>
+      <div key={t.id} className={'card row-card todo-row' + (isDone ? ' is-done' : '')}
+        onPointerDown={!isDone && !t.parent_id && headed ? (e) => dragTodo(e, t) : undefined}>
         <div className="row-main">
           <button type="button" className={'check-btn' + (isDone ? ' finished' : '')} aria-label={isDone ? sv.todo.ariaUndo(t.title) : sv.todo.ariaDone(t.title)}
             onClick={() => void toggle(t)}>
@@ -126,8 +193,15 @@ export function TodoView(p: Props) {
     const late = all.filter((t) => isLate(t, p.now)).length;
     const shared = !!g.category && (g.category.id in people || (!!g.category.parent_id && g.category.parent_id in people) || isSharedIn(g.category, account));
     return (
-      <div key={g.key} className={'todo-list' + (sub ? ' sub' : '')}>
+      <div key={g.key} className={'todo-list' + (sub ? ' sub' : '')} data-drop-cat={g.key}
+        data-cat-id={g.category?.id} data-cat-level={g.category && !foreign(g.category) ? levelOf(g.category) : undefined}>
         <div className="todo-list-head">
+          {g.category && !foreign(g.category) && (
+            <button type="button" className="drag-handle" aria-label={sv.todo.moveCategory(name)}
+              onPointerDown={(e) => dragCategory(e, g.category!)} onKeyDown={(e) => keyCategory(e, g.category!)}>
+              <GripIcon />
+            </button>
+          )}
           <button type="button" className="todo-list-toggle" aria-expanded={open} onClick={() => toggleList(g.key)}>
             <ChevronDownIcon rotate={open ? 0 : -90} />
             <span className="todo-list-name">{name}</span>

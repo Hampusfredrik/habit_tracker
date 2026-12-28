@@ -69,6 +69,10 @@ export const HomeIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth="2" {...base}><rect x="3.5" y="3.5" width="7" height="8" rx="2" /><rect x="13.5" y="3.5" width="7" height="5" rx="2" /><rect x="13.5" y="11.5" width="7" height="9" rx="2" /><rect x="3.5" y="14.5" width="7" height="6" rx="2" /></svg>
 );
 
+export const GripIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+);
+
 export const TodoIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth="2" {...base}><path d="M10 6h10M10 12h10M10 18h10" /><path d="M3.5 6l1.5 1.5L7.5 4.5M3.5 12l1.5 1.5 2.5-3" /><circle cx="5.25" cy="18" r="1.5" /></svg>
 );

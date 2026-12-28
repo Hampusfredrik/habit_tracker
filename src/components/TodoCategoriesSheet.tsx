@@ -39,7 +39,7 @@ export function TodoCategoriesSheet({ categories, onClose }: { categories: TodoC
             <div className="cat-list">
               {own.map((c) => <CategoryBlock key={c.id} c={c} subs={subsOf(c.id)} />)}
             </div>
-            <span className="hint">{sv.todo.categoriesBody}</span>
+            <span className="hint">{sv.todo.categoriesBody} {sv.todo.dragHint}</span>
           </>
         ) : (
           !sharedIn.length && <span className="hint">{sv.todo.categoriesEmpty}</span>

@@ -580,6 +580,9 @@ export const sv = {
     // Categories sheet
     categoriesTitle: 'Kategorier',
     addSubcategory: 'Underkategori',
+    moveCategory: (n: string) => `Flytta ${n}. Dra, eller använd piltangenterna.`,
+    movedTo: (t: string, n: string) => `${t} flyttad till ${n}`,
+    dragHint: 'Dra i ⠿ för att ändra ordning på listorna. Håll kvar fingret på en uppgift för att dra den till en annan lista.',
     subcategoryPlaceholder: 'Namn, t.ex. Årsmöte',
     subcategoryAria: (n: string) => `Ny underkategori i ${n}`,
     shareList: 'Dela',
