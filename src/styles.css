@@ -547,8 +547,12 @@ button{cursor:pointer}
   .side-item:hover{background:var(--fill)}
   .side-item[aria-current="page"]{background:var(--fill);color:var(--accent)}
   .side-item svg{width:20px;height:20px}
-  .screen{padding:40px 48px 48px;align-items:center}
-  .screen > *{width:100%;max-width:720px}
+  /* A web page, not a phone: content starts at the left, headings and notes left-aligned. */
+  .screen{padding:40px 48px 48px;align-items:flex-start}
+  .empty,.note,.card.all-done,.hint.center,.todo-alldone{text-align:left;align-items:flex-start}
+  .empty{padding:24px 20px}
+  .ov-legend{justify-content:flex-start}
+  .screen > *{width:100%;max-width:760px}
   .screen.wide > *{max-width:1320px}
   .dash-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
   .dash-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"routines agenda" "chart trackers";align-items:start}
