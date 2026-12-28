@@ -3,8 +3,8 @@ import type { Todo, TodoCategory } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatShortDate, formatWeekday, addDays } from '../lib/dates';
 import { parseDay } from '../lib/routines';
-import { doneTodos, filterByCategory, groupTodos, isLate, subtasksByParent, TODO_SORTS } from '../lib/todos';
-import { clearDone, restoreTodos, setTodoDone, undoDone, useTodoSort } from '../data/todos';
+import { doneTodos, isLate, subtasksByParent, todoLists, TODO_SORTS } from '../lib/todos';
+import { clearDone, restoreTodos, setTodoDone, undoDone, useTodoCollapsed, useTodoSort } from '../data/todos';
 import { showToast } from '../lib/toast';
 import { BellIcon, CheckIcon, ChevronDownIcon, ClockIcon, PlusIcon } from './Icons';
 
@@ -12,7 +12,8 @@ interface Props {
   todos: Todo[];
   categories: TodoCategory[];
   now: Date;
-  onAdd: () => void;
+  /** Add a to-do, in this category if one is given. */
+  onAdd: (categoryId?: string | null) => void;
   onEdit: (t: Todo) => void;
   onManage: () => void;
 }
@@ -35,18 +36,14 @@ export function dueLabel(t: Todo, now: Date): string | null {
 
 export function TodoView(p: Props) {
   const [sort, setSort] = useTodoSort();
-  const [filter, setFilter] = useState<string | null>(null);
+  const [closed, toggleList] = useTodoCollapsed();
   const [showDone, setShowDone] = useState(false);
-  // A category that was removed (here or on another phone) falls back to all.
-  const cat = filter && p.categories.some((c) => c.id === filter) ? filter : null;
-  const visible = filterByCategory(p.todos, cat);
-  const groups = groupTodos(visible, p.categories, sort, p.now, {
-    late: sv.todo.late, today: sv.todo.today, tomorrow: sv.todo.tomorrow, later: sv.todo.later, noDate: sv.todo.noDate,
-    priority: sv.todo.priorityHeads, noCategory: sv.todo.noCategory,
-  });
-  const done = doneTodos(visible);
+  const lists = todoLists(p.todos, p.categories, sort);
+  const done = doneTodos(p.todos);
   const catName = new Map(p.categories.map((c) => [c.id, c.name]));
-  const openCount = groups.reduce((a, g) => a + g.items.length, 0);
+  const openCount = lists.reduce((a, g) => a + g.items.length, 0);
+  // With no categories there is one list without a heading.
+  const headed = p.categories.length > 0;
 
   const subs = subtasksByParent(p.todos);
   const toggle = async (t: Todo) => {
@@ -59,11 +56,11 @@ export function TodoView(p: Props) {
     if (msg) showToast(msg, { label: sv.undo.undo, run: () => undoDone(res.changed) });
   };
 
-  const row = (t: Todo, late = false) => {
+  const row = (t: Todo, showCategory = false) => {
     const due = dueLabel(t, p.now);
     const isDone = !!t.done_at;
-    const lateNow = late || isLate(t, p.now);
-    const category = t.category_id ? catName.get(t.category_id) : undefined;
+    const lateNow = isLate(t, p.now);
+    const category = showCategory && t.category_id ? catName.get(t.category_id) : undefined;
     const children = subs.get(t.id) ?? [];
     const doneKids = children.filter((s) => !!s.done_at).length;
     return (
@@ -124,7 +121,7 @@ export function TodoView(p: Props) {
           <h1 className="h1">{sv.todo.title}</h1>
         </div>
         <div className="hdr-actions">
-          <button type="button" className="btn-add" aria-label={sv.todo.add} onClick={p.onAdd}>
+          <button type="button" className="btn-add" aria-label={sv.todo.add} onClick={() => p.onAdd()}>
             <PlusIcon />
           </button>
         </div>
@@ -133,30 +130,44 @@ export function TodoView(p: Props) {
       {p.todos.length > 0 && (
         <>
           <div className="todo-tools">
-            <span id="todo-sort" className="label">{sv.todo.sortLabel}</span>
-            <div className="seg four" role="group" aria-labelledby="todo-sort">
+            <div className="todo-tools-head">
+              <span id="todo-sort" className="label">{sv.todo.sortLabel}</span>
+              <button type="button" className="link-btn strong todo-manage" onClick={p.onManage}>{sv.todo.manage}</button>
+            </div>
+            <div className="seg three" role="group" aria-labelledby="todo-sort">
               {TODO_SORTS.map((s) => (
                 <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)}>{sv.todo.sorts[s]}</button>
               ))}
             </div>
-            {p.categories.length > 0 && (
-              <div className="todo-filter" role="group" aria-label={sv.todo.filterAria}>
-                <button type="button" className="chip" aria-pressed={cat === null} onClick={() => setFilter(null)}>{sv.todo.all}</button>
-                {p.categories.map((c) => (
-                  <button key={c.id} type="button" className="chip" aria-pressed={cat === c.id} onClick={() => setFilter(c.id)}>{c.name}</button>
-                ))}
-                <button type="button" className="link-btn strong todo-manage" onClick={p.onManage}>{sv.todo.manage}</button>
-              </div>
-            )}
           </div>
 
           {openCount === 0 && <p className="hint todo-alldone">{sv.todo.allDone}</p>}
-          {groups.map((g) => (
-            <div key={g.key} className="section">
-              {g.title && <h2 className={'h2' + (g.late ? ' late' : '')}>{g.title}<span className="count-badge inline">{g.items.length}</span></h2>}
-              <div className="stack-tight">{g.items.map((t) => row(t, g.late))}</div>
-            </div>
-          ))}
+          {lists.map((g) => {
+            if (!headed) return <div key={g.key} className="stack-tight">{g.items.map((t) => row(t))}</div>;
+            const name = g.category?.name ?? sv.todo.noCategory;
+            const open = !closed.has(g.key);
+            const late = g.items.filter((t) => isLate(t, p.now)).length;
+            return (
+              <div key={g.key} className="todo-list">
+                <div className="todo-list-head">
+                  <button type="button" className="todo-list-toggle" aria-expanded={open} onClick={() => toggleList(g.key)}>
+                    <ChevronDownIcon rotate={open ? 0 : -90} />
+                    <span className="todo-list-name">{name}</span>
+                    <span className="count-badge">{g.items.length}</span>
+                    {late > 0 && <span className="todo-list-late">{sv.todo.lateCount(late)}</span>}
+                  </button>
+                  <button type="button" className="icon-btn todo-list-add" aria-label={sv.todo.addIn(name)} onClick={() => p.onAdd(g.category?.id ?? null)}>
+                    <PlusIcon />
+                  </button>
+                </div>
+                {open && (g.items.length ? (
+                  <div className="stack-tight">{g.items.map((t) => row(t))}</div>
+                ) : (
+                  <p className="hint todo-list-empty">{sv.todo.listEmpty}</p>
+                ))}
+              </div>
+            );
+          })}
 
           {done.length > 0 && (
             <div className="section">
@@ -172,7 +183,7 @@ export function TodoView(p: Props) {
               </button>
               {showDone && (
                 <>
-                  <div className="stack-tight">{done.map((t) => row(t))}</div>
+                  <div className="stack-tight">{done.map((t) => row(t, true))}</div>
                   <button type="button" className="text-btn danger" onClick={async () => {
                     const ids = await clearDone(done.map((t) => t.id));
                     showToast(sv.todo.cleared(ids.length), { label: sv.undo.undo, run: () => restoreTodos(ids) });

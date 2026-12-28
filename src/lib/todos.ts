@@ -2,19 +2,17 @@
 // without a database. Days are YYYY-MM-DD strings, which compare in order.
 
 import type { Todo, TodoCategory } from '../db';
-import { addDays, dayKey } from './dates';
+import { dayKey } from './dates';
 
-export type TodoSort = 'due' | 'priority' | 'category' | 'created';
-export const TODO_SORTS: TodoSort[] = ['due', 'priority', 'category', 'created'];
+export type TodoSort = 'due' | 'priority' | 'created';
+export const TODO_SORTS: TodoSort[] = ['due', 'priority', 'created'];
 
-export interface TodoGroup {
-  /** Stable key for React and tests: a day bucket, a priority, a category id, or 'all'. */
+/** One category's list (or the to-dos without one). */
+export interface TodoList {
+  /** The category's id, or 'none'. */
   key: string;
-  /** Heading; null for a list with one group and no heading. */
-  title: string | null;
+  category: TodoCategory | null;
   items: Todo[];
-  /** Overdue items: shown with a warning colour. */
-  late?: boolean;
 }
 
 /** When it is due, for comparing: undated sort after everything dated. */
@@ -44,75 +42,35 @@ export function isLate(t: Todo, now: Date): boolean {
   return t.due_time < hm;
 }
 
-export interface GroupLabels {
-  late: string;
-  today: string;
-  tomorrow: string;
-  later: string;
-  noDate: string;
-  priority: Record<0 | 1 | 2 | 3, string>;
-  noCategory: string;
+/**
+ * The order within a list.
+ * - due: soonest first (overdue at the top), undated last; then priority.
+ * - priority: highest first; then soonest.
+ * - created: newest first.
+ */
+export function sortTodos(todos: Todo[], sort: TodoSort): Todo[] {
+  const cmp = sort === 'due' ? chain(byDue, byPriority, byOldest) : sort === 'priority' ? chain(byPriority, byDue, byOldest) : chain(byNewest);
+  return [...todos].sort(cmp);
 }
 
 /**
- * The open to-dos (not done, not deleted) in groups for the chosen order.
- * - due: Försenade, Idag, Imorgon, Senare, Utan datum; each by time, then priority.
- * - priority: Hög, Medel, Låg, Ingen; each by when it is due.
- * - category: in the categories' order, then those with none; each by due, then priority.
- * - created: one list, newest first.
+ * The open to-dos (not done, not deleted, not subtasks), one list per category
+ * in the categories' order, empty ones included, then those with no category
+ * (or one that was removed) if there are any.
  */
-export function groupTodos(todos: Todo[], categories: TodoCategory[], sort: TodoSort, now: Date, labels: GroupLabels): TodoGroup[] {
+export function todoLists(todos: Todo[], categories: TodoCategory[], sort: TodoSort): TodoList[] {
   const open = todos.filter((t) => !t.deleted_at && !t.done_at && !t.parent_id);
-  const out: TodoGroup[] = [];
-  const push = (g: TodoGroup) => {
-    if (g.items.length) out.push(g);
-  };
-
-  if (sort === 'created') {
-    push({ key: 'all', title: null, items: [...open].sort(chain(byNewest)) });
-    return out;
-  }
-
-  if (sort === 'due') {
-    const today = dayKey(now);
-    const tomorrow = dayKey(addDays(now, 1));
-    const cmp = chain(byDue, byPriority, byOldest);
-    const late = open.filter((t) => isLate(t, now));
-    const lateIds = new Set(late.map((t) => t.id));
-    const rest = open.filter((t) => !lateIds.has(t.id));
-    push({ key: 'late', title: labels.late, items: late.sort(cmp), late: true });
-    push({ key: 'today', title: labels.today, items: rest.filter((t) => t.due_day === today).sort(cmp) });
-    push({ key: 'tomorrow', title: labels.tomorrow, items: rest.filter((t) => t.due_day === tomorrow).sort(cmp) });
-    push({ key: 'later', title: labels.later, items: rest.filter((t) => !!t.due_day && t.due_day > tomorrow).sort(cmp) });
-    push({ key: 'none', title: labels.noDate, items: rest.filter((t) => !t.due_day).sort(chain(byPriority, byOldest)) });
-    return out;
-  }
-
-  if (sort === 'priority') {
-    const cmp = chain(byDue, byOldest);
-    for (const p of [3, 2, 1, 0] as const) {
-      push({ key: `p${p}`, title: labels.priority[p], items: open.filter((t) => t.priority === p).sort(cmp) });
-    }
-    return out;
-  }
-
-  // category
-  const cmp = chain(byDue, byPriority, byOldest);
   const live = categories.filter((c) => !c.deleted_at).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'sv'));
   const known = new Set(live.map((c) => c.id));
-  for (const c of live) push({ key: c.id, title: c.name, items: open.filter((t) => t.category_id === c.id).sort(cmp) });
-  push({ key: 'none', title: labels.noCategory, items: open.filter((t) => !t.category_id || !known.has(t.category_id)).sort(cmp) });
+  const out: TodoList[] = live.map((c) => ({ key: c.id, category: c, items: sortTodos(open.filter((t) => t.category_id === c.id), sort) }));
+  const none = open.filter((t) => !t.category_id || !known.has(t.category_id));
+  if (none.length || !live.length) out.push({ key: 'none', category: null, items: sortTodos(none, sort) });
   return out;
 }
 
 /** Done to-dos, most recently done first. */
 export function doneTodos(todos: Todo[]): Todo[] {
   return todos.filter((t) => !t.deleted_at && !!t.done_at && !t.parent_id).sort((a, b) => b.done_at!.localeCompare(a.done_at!));
-}
-
-/** Only those in a category (null = all). An id that no longer exists shows those with none. */
-export function filterByCategory(todos: Todo[], categoryId: string | null): Todo[] {
-  return categoryId === null ? todos : todos.filter((t) => t.category_id === categoryId);
 }
 
 /** Each to-do's subtasks that aren't removed, in order. */

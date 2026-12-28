@@ -234,3 +234,31 @@ export function useTodoSort(): [TodoSort, (s: TodoSort) => void] {
   }, []);
   return [sort, set];
 }
+
+// Which category lists are closed, on this phone (localStorage). Open by default.
+const COLLAPSED_KEY = 'todoCollapsed';
+
+export function useTodoCollapsed(): [Set<string>, (key: string) => void] {
+  const [closed, setClosed] = useState<Set<string>>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]');
+      return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const toggle = useCallback((key: string) => {
+    setClosed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      } catch {
+        // Not remembered; still used now.
+      }
+      return next;
+    });
+  }, []);
+  return [closed, toggle];
+}

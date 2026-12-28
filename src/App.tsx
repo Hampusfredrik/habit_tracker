@@ -91,7 +91,7 @@ export default function App() {
   // Att göra: the list, its categories, and the sheets for one item and for the categories.
   const todos = useTodos();
   const todoCategories = useTodoCategories();
-  const [todoSheet, setTodoSheet] = useState<{ todo: Todo | null } | null>(null);
+  const [todoSheet, setTodoSheet] = useState<{ todo: Todo | null; category?: string | null } | null>(null);
   const [categorySheet, setCategorySheet] = useState(false);
   // Tracker shown on its own screen (trackers with more than 3 variables).
   const [openTracker, setOpenTracker] = useState<string | null>(null);
@@ -232,7 +232,7 @@ export default function App() {
         {tab === 'attgora' && todos && todoCategories && (
           <>
             <TodoView todos={todos} categories={todoCategories} now={new Date(now)}
-              onAdd={() => setTodoSheet({ todo: null })} onEdit={(t) => setTodoSheet({ todo: t })} onManage={() => setCategorySheet(true)} />
+              onAdd={(category) => setTodoSheet({ todo: null, category })} onEdit={(t) => setTodoSheet({ todo: t })} onManage={() => setCategorySheet(true)} />
             {todos.length === 0 && <EmptyState title={sv.todo.emptyTitle} body={sv.todo.emptyBody} />}
           </>
         )}
@@ -265,6 +265,7 @@ export default function App() {
       {todoSheet && todoCategories && (
         <TodoSheet key={'d' + (todoSheet.todo?.id ?? 'new')} todo={todoSheet.todo} categories={todoCategories} today={today}
           subtasks={todoSheet.todo && todos ? (subtasksByParent(todos).get(todoSheet.todo.id) ?? []) : []}
+          initialCategory={todoSheet.category ?? null}
           onClose={() => setTodoSheet(null)} />
       )}
       {categorySheet && todoCategories && <TodoCategoriesSheet categories={todoCategories} onClose={() => setCategorySheet(false)} />}

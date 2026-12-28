@@ -1,14 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HabitDB, type Todo, type TodoCategory } from '../db';
 import { addCategory, clearDone, deleteCategory, deleteTodo, renameCategory, restoreTodo, restoreTodos, saveTodo, setTodoDone, undoDone } from '../data/todos';
-import { doneTodos, filterByCategory, groupTodos, isLate, subtasksByParent } from '../lib/todos';
+import { doneTodos, isLate, subtasksByParent, todoLists } from '../lib/todos';
 import { todoBody } from '../../supabase/functions/habit_push/messages';
 import { makeBackup, parseBackup, restoreBackup } from '../data/backup';
 
-const labels = {
-  late: 'Försenade', today: 'Idag', tomorrow: 'Imorgon', later: 'Senare', noDate: 'Utan datum',
-  priority: { 0: 'Ingen', 1: 'Låg', 2: 'Medel', 3: 'Hög' } as const, noCategory: 'Utan kategori',
-};
 let n = 0;
 const t = (o: Partial<Todo>): Todo => ({
   id: `t${++n}`, title: 'x', note: null, category_id: null, priority: 0, due_day: null, due_time: null, done_at: null,
@@ -19,55 +15,41 @@ const now = new Date(2026, 11, 28, 12, 0); // Mon 28 Dec 12:00
 const titles = (g: { items: Todo[] }) => g.items.map((x) => x.title);
 
 describe('to-do order', () => {
-  it('by date: late, today, tomorrow, later, without a date', () => {
+  it('one list per category in their order, empty ones too, then those without one', () => {
+    const cats = [c('b', 'Jobb', 1), c('a', 'Föreningen', 0), c('e', 'Tom', 2), { ...c('z', 'Gammal', 3), deleted_at: 'x' }];
+    const list = [
+      t({ title: 'jobb', category_id: 'b' }), t({ title: 'årsmöte', category_id: 'a' }), t({ title: 'gammal', category_id: 'z' }),
+      t({ title: 'ingen' }), t({ title: 'klar', category_id: 'a', done_at: 'x' }), t({ title: 'borta', category_id: 'a', deleted_at: 'x' }),
+      t({ title: 'del', category_id: 'a', parent_id: 'p' }),
+    ];
+    const g = todoLists(list, cats, 'due');
+    expect(g.map((x) => x.category?.name ?? 'none')).toEqual(['Föreningen', 'Jobb', 'Tom', 'none']);
+    expect(titles(g[0])).toEqual(['årsmöte']);
+    expect(g[2].items).toEqual([]);
+    expect(titles(g[3])).toEqual(['gammal', 'ingen']); // a removed category counts as none
+    // No "none" list when everything has a category; one list when there are no categories.
+    expect(todoLists([t({ category_id: 'a' })], cats, 'due').map((x) => x.key)).toEqual(['a', 'b', 'e']);
+    expect(todoLists([t({ title: 'x' })], [], 'due').map((x) => x.key)).toEqual(['none']);
+  });
+
+  it('within a list: by date (overdue first, undated last), by priority, or newest first', () => {
     const list = [
       t({ title: 'utan', priority: 1 }), t({ title: 'utanHög', priority: 3 }),
-      t({ title: 'igår', due_day: '2026-12-27' }), t({ title: 'idag10', due_day: '2026-12-28', due_time: '10:00' }),
-      t({ title: 'idag15', due_day: '2026-12-28', due_time: '15:00' }), t({ title: 'idag', due_day: '2026-12-28' }),
-      t({ title: 'imorgon', due_day: '2026-12-29' }), t({ title: 'nyår', due_day: '2027-01-01' }),
-      t({ title: 'klar', due_day: '2026-12-27', done_at: '2026-12-27T10:00:00Z' }), t({ title: 'borta', deleted_at: 'x' }),
+      t({ title: 'igår', due_day: '2026-12-27' }), t({ title: 'idag15', due_day: '2026-12-28', due_time: '15:00' }),
+      t({ title: 'idag', due_day: '2026-12-28' }), t({ title: 'nyår', due_day: '2027-01-01', priority: 3 }),
     ];
-    const g = groupTodos(list, [], 'due', now, labels);
-    expect(g.map((x) => x.key)).toEqual(['late', 'today', 'tomorrow', 'later', 'none']);
-    expect(titles(g[0])).toEqual(['igår', 'idag10']); // 10:00 has passed at 12:00
-    expect(g[0].late).toBe(true);
-    expect(titles(g[1])).toEqual(['idag15', 'idag']); // a time before none
-    expect(titles(g[3])).toEqual(['nyår']);
-    expect(titles(g[4])).toEqual(['utanHög', 'utan']); // undated by priority
+    expect(titles(todoLists(list, [], 'due')[0])).toEqual(['igår', 'idag15', 'idag', 'nyår', 'utanHög', 'utan']);
+    expect(titles(todoLists(list, [], 'priority')[0])).toEqual(['nyår', 'utanHög', 'utan', 'igår', 'idag15', 'idag']);
+    expect(titles(todoLists(list, [], 'created')[0])).toEqual(['nyår', 'idag', 'idag15', 'igår', 'utanHög', 'utan']);
   });
 
-  it('by priority, high first, each by date with undated last', () => {
-    const list = [t({ title: 'låg', priority: 1 }), t({ title: 'hög sen', priority: 3 }), t({ title: 'hög snart', priority: 3, due_day: '2026-12-29' }), t({ title: 'ingen' })];
-    const g = groupTodos(list, [], 'priority', now, labels);
-    expect(g.map((x) => x.title)).toEqual(['Hög', 'Låg', 'Ingen']);
-    expect(titles(g[0])).toEqual(['hög snart', 'hög sen']);
-  });
-
-  it('by category, in the categories\' order; a removed category counts as none', () => {
-    const cats = [c('b', 'Jobb', 1), c('a', 'Hemma', 0), { ...c('z', 'Gammal', 2), deleted_at: 'x' }];
-    const list = [t({ title: 'jobb', category_id: 'b' }), t({ title: 'hem', category_id: 'a' }), t({ title: 'gammal', category_id: 'z' }), t({ title: 'ingen' })];
-    const g = groupTodos(list, cats, 'category', now, labels);
-    expect(g.map((x) => x.title)).toEqual(['Hemma', 'Jobb', 'Utan kategori']);
-    expect(titles(g[2])).toEqual(['gammal', 'ingen']);
-  });
-
-  it('newest first, in one list', () => {
-    const list = [t({ title: 'först' }), t({ title: 'sen' })];
-    const g = groupTodos(list, [], 'created', now, labels);
-    expect(g).toHaveLength(1);
-    expect(g[0].title).toBeNull();
-    expect(titles(g[0])).toEqual(['sen', 'först']);
-  });
-
-  it('late, done and filtered', () => {
+  it('late and done', () => {
     expect(isLate(t({ due_day: '2026-12-28', due_time: '11:59' }), now)).toBe(true);
     expect(isLate(t({ due_day: '2026-12-28', due_time: '12:00' }), now)).toBe(false);
     expect(isLate(t({ due_day: '2026-12-28' }), now)).toBe(false);
     expect(isLate(t({ due_day: '2026-12-01', done_at: 'x' }), now)).toBe(false);
     const done = [t({ title: 'a', done_at: '2026-12-01T00:00:00Z' }), t({ title: 'b', done_at: '2026-12-02T00:00:00Z' }), t({ title: 'c' })];
     expect(doneTodos(done).map((x) => x.title)).toEqual(['b', 'a']);
-    expect(filterByCategory([t({ category_id: 'a' }), t({})], 'a')).toHaveLength(1);
-    expect(filterByCategory([t({ category_id: 'a' }), t({})], null)).toHaveLength(2);
   });
 });
 
@@ -116,7 +98,7 @@ describe('to-do data', () => {
     expect(subs.map((s) => s.title)).toEqual(['Köpa fika', 'Boka lokal']);
     expect(subs.every((s) => s.parent_id === id && s.dirty === 1)).toBe(true);
     // Only the to-do itself is in the list; its subtasks go with it.
-    const g = groupTodos(await db.todos.toArray(), [], 'created', new Date(), labels);
+    const g = todoLists(await db.todos.toArray(), [], 'created');
     expect(g[0].items.map((x) => x.title)).toEqual(['Fixa med årsmötet']);
     // Rename one, drop one, add one; leaving subtasks out keeps them.
     await saveTodo({ ...draft, subtasks: [{ id: subs[1].id, title: 'Boka stor lokal' }, { title: 'Skriva kallelse' }] }, id, db);
