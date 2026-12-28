@@ -13,13 +13,15 @@ interface Props {
   /** While creating: emails to share with once it is saved. */
   pending?: string[];
   onPending?: (emails: string[]) => void;
+  /** Other text under the heading than the routines' and trackers' one. */
+  body?: string;
   /** Routines only: one check for everyone or one each. */
   mode?: CheckMode;
   onMode?: (m: CheckMode) => void;
 }
 
 /** "Dela" at the bottom of a routine's or tracker's sheet (your own items, new or saved). */
-export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMode }: Props) {
+export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMode, body }: Props) {
   const ids = useId();
   const st = useSyncStatus();
   const [shares, setShares] = useState<Share[]>([]);
@@ -95,7 +97,7 @@ export function ShareSection({ kind, itemId, pending = [], onPending, mode, onMo
     <div className="group-box share-box">
       <span className="row-labels">
         <span className="row-label">{sv.share.title}</span>
-        <span className="hint">{signedIn ? (itemId ? sv.share.body : sv.share.bodyNew) : sv.share.signInFirst}</span>
+        <span className="hint">{signedIn ? (body ?? (itemId ? sv.share.body : sv.share.bodyNew)) : sv.share.signInFirst}</span>
       </span>
       {signedIn && (
         <>

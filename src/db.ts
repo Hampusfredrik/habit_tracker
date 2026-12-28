@@ -95,6 +95,8 @@ export interface TodoCategory extends SyncFields {
   id: string;
   name: string;
   sort: number;
+  /** Set on a subcategory: the category it sits under. One level only. */
+  parent_id?: string | null;
 }
 
 /** 0 none, 1 low, 2 medium, 3 high. */

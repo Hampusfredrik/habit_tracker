@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Todo, TodoCategory } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatShortDate, formatWeekday, addDays } from '../lib/dates';
 import { parseDay } from '../lib/routines';
-import { doneTodos, isLate, subtasksByParent, todoLists, TODO_SORTS, type TodoSort } from '../lib/todos';
-import { clearDone, restoreTodos, setTodoDone, undoDone, useTodoCollapsed, useTodoSort } from '../data/todos';
+import { doneTodos, isLate, subtasksByParent, todoLists, TODO_SORTS, type TodoList, type TodoSort } from '../lib/todos';
+import { addCategory, CATEGORY_MAX, clearDone, restoreTodos, setTodoDone, undoDone, useTodoCollapsed, useTodoSort } from '../data/todos';
+import { useSharedPeople } from '../sync/controller';
+import { isSharedIn, useAccount } from '../data/account';
 import { showToast } from '../lib/toast';
-import { BellIcon, CheckIcon, ChevronDownIcon, ClockIcon, PlusIcon } from './Icons';
+import { BellIcon, CheckIcon, ChevronDownIcon, ClockIcon, PlusIcon, SharedIcon, SmallPlusIcon } from './Icons';
 
 interface Props {
   todos: Todo[];
@@ -41,7 +43,9 @@ export function TodoView(p: Props) {
   const lists = todoLists(p.todos, p.categories, sort);
   const done = doneTodos(p.todos);
   const catName = new Map(p.categories.map((c) => [c.id, c.name]));
-  const openCount = lists.reduce((a, g) => a + g.items.length, 0);
+  const openCount = lists.reduce((a, g) => a + g.total, 0);
+  const people = useSharedPeople();
+  const account = useAccount();
   // With no categories there is one list without a heading.
   const headed = p.categories.length > 0;
 
@@ -114,6 +118,38 @@ export function TodoView(p: Props) {
     );
   };
 
+  /** A category's list (or a subcategory's, inside it), opened and closed by its heading. */
+  const listBlock = (g: TodoList, sub: boolean): ReactNode => {
+    const name = g.category?.name ?? sv.todo.noCategory;
+    const open = !closed.has(g.key);
+    const all = [...g.items, ...g.children.flatMap((c) => c.items)];
+    const late = all.filter((t) => isLate(t, p.now)).length;
+    const shared = !!g.category && (g.category.id in people || (!!g.category.parent_id && g.category.parent_id in people) || isSharedIn(g.category, account));
+    return (
+      <div key={g.key} className={'todo-list' + (sub ? ' sub' : '')}>
+        <div className="todo-list-head">
+          <button type="button" className="todo-list-toggle" aria-expanded={open} onClick={() => toggleList(g.key)}>
+            <ChevronDownIcon rotate={open ? 0 : -90} />
+            <span className="todo-list-name">{name}</span>
+            {shared && <span className="shared-tag" role="img" aria-label={sv.share.active}><SharedIcon /></span>}
+            <span className="count-badge">{g.total}</span>
+            {late > 0 && <span className="todo-list-late">{sv.todo.lateCount(late)}</span>}
+          </button>
+          <button type="button" className={'icon-btn todo-list-add' + (sub ? ' small' : '')} aria-label={sv.todo.addIn(name)} onClick={() => p.onAdd(g.category?.id ?? null)}>
+            <PlusIcon />
+          </button>
+        </div>
+        {open && (
+          <>
+            {g.items.length > 0 && <div className="stack-tight">{g.items.map((t) => row(t))}</div>}
+            {g.children.map((c) => listBlock(c, true))}
+            {!g.items.length && !g.children.length && <p className="hint todo-list-empty">{sv.todo.listEmpty}</p>}
+          </>
+        )}
+      </div>
+    );
+  };
+
   return (
     <>
       <div className="hdr">
@@ -127,7 +163,7 @@ export function TodoView(p: Props) {
         </div>
       </div>
 
-      {p.todos.length > 0 && (
+      {(p.todos.length > 0 || p.categories.length > 0) && (
         <>
           <div className="todo-tools">
             <label className="todo-sort">
@@ -142,33 +178,9 @@ export function TodoView(p: Props) {
             <button type="button" className="link-btn strong todo-manage" onClick={p.onManage}>{sv.todo.manage}</button>
           </div>
 
-          {openCount === 0 && <p className="hint todo-alldone">{sv.todo.allDone}</p>}
-          {lists.map((g) => {
-            if (!headed) return <div key={g.key} className="stack-tight">{g.items.map((t) => row(t))}</div>;
-            const name = g.category?.name ?? sv.todo.noCategory;
-            const open = !closed.has(g.key);
-            const late = g.items.filter((t) => isLate(t, p.now)).length;
-            return (
-              <div key={g.key} className="todo-list">
-                <div className="todo-list-head">
-                  <button type="button" className="todo-list-toggle" aria-expanded={open} onClick={() => toggleList(g.key)}>
-                    <ChevronDownIcon rotate={open ? 0 : -90} />
-                    <span className="todo-list-name">{name}</span>
-                    <span className="count-badge">{g.items.length}</span>
-                    {late > 0 && <span className="todo-list-late">{sv.todo.lateCount(late)}</span>}
-                  </button>
-                  <button type="button" className="icon-btn todo-list-add" aria-label={sv.todo.addIn(name)} onClick={() => p.onAdd(g.category?.id ?? null)}>
-                    <PlusIcon />
-                  </button>
-                </div>
-                {open && (g.items.length ? (
-                  <div className="stack-tight">{g.items.map((t) => row(t))}</div>
-                ) : (
-                  <p className="hint todo-list-empty">{sv.todo.listEmpty}</p>
-                ))}
-              </div>
-            );
-          })}
+          {openCount === 0 && done.length > 0 && <p className="hint todo-alldone">{sv.todo.allDone}</p>}
+          {lists.map((g) => (headed ? listBlock(g, false) : <div key={g.key} className="stack-tight">{g.items.map((t) => row(t))}</div>))}
+          <NewCategory />
 
           {done.length > 0 && (
             <div className="section">
@@ -198,5 +210,32 @@ export function TodoView(p: Props) {
         </>
       )}
     </>
+  );
+}
+
+/** "+ Ny kategori" under the lists: type a name and add it, without opening a to-do. */
+export function NewCategory() {
+  const [name, setName] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name?.trim()) return;
+    await addCategory(name);
+    setName(null);
+  };
+  if (name === null) {
+    return (
+      <button type="button" className="add-dashed todo-newlist" onClick={() => setName('')}>
+        <SmallPlusIcon /> {sv.todo.newCategory}
+      </button>
+    );
+  }
+  return (
+    <form className="todo-newcat" onSubmit={submit}>
+      <input className="input" type="text" value={name} maxLength={CATEGORY_MAX} placeholder={sv.todo.newCategoryPlaceholder}
+        aria-label={sv.todo.newCategory} autoFocus autoComplete="off" enterKeyHint="done"
+        onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setName(null); }} />
+      <button type="submit" className="btn-primary small" disabled={!name.trim()}>{sv.todo.addCategory}</button>
+      <button type="button" className="link-btn" onClick={() => setName(null)}>{sv.sheet.cancel}</button>
+    </form>
   );
 }

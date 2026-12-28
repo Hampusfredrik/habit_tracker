@@ -7,12 +7,17 @@ import { dayKey } from './dates';
 export type TodoSort = 'due' | 'priority' | 'created';
 export const TODO_SORTS: TodoSort[] = ['due', 'priority', 'created'];
 
-/** One category's list (or the to-dos without one). */
+/** One category's list (or the to-dos without one), with its subcategories' lists. */
 export interface TodoList {
   /** The category's id, or 'none'. */
   key: string;
   category: TodoCategory | null;
+  /** The to-dos directly in this category. */
   items: Todo[];
+  /** Subcategories, in order (empty for a subcategory). */
+  children: TodoList[];
+  /** Open to-dos here and in the subcategories. */
+  total: number;
 }
 
 /** When it is due, for comparing: undated sort after everything dated. */
@@ -55,17 +60,30 @@ export function sortTodos(todos: Todo[], sort: TodoSort): Todo[] {
 
 /**
  * The open to-dos (not done, not deleted, not subtasks), one list per category
- * in the categories' order, empty ones included, then those with no category
- * (or one that was removed) if there are any.
+ * in the categories' order, empty ones included, each with its subcategories'
+ * lists; then those with no category (or one that was removed) if there are any.
+ * A subcategory whose category is gone is shown as a category of its own.
  */
 export function todoLists(todos: Todo[], categories: TodoCategory[], sort: TodoSort): TodoList[] {
   const open = todos.filter((t) => !t.deleted_at && !t.done_at && !t.parent_id);
-  const live = categories.filter((c) => !c.deleted_at).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'sv'));
-  const known = new Set(live.map((c) => c.id));
-  const out: TodoList[] = live.map((c) => ({ key: c.id, category: c, items: sortTodos(open.filter((t) => t.category_id === c.id), sort) }));
-  const none = open.filter((t) => !t.category_id || !known.has(t.category_id));
-  if (none.length || !live.length) out.push({ key: 'none', category: null, items: sortTodos(none, sort) });
+  const order = (a: TodoCategory, b: TodoCategory) => a.sort - b.sort || a.name.localeCompare(b.name, 'sv');
+  const live = categories.filter((c) => !c.deleted_at);
+  const ids = new Set(live.map((c) => c.id));
+  const isTop = (c: TodoCategory) => !c.parent_id || !ids.has(c.parent_id);
+  const list = (c: TodoCategory, children: TodoList[]): TodoList => {
+    const items = sortTodos(open.filter((t) => t.category_id === c.id), sort);
+    return { key: c.id, category: c, items, children, total: items.length + children.reduce((n, x) => n + x.total, 0) };
+  };
+  const out = live.filter(isTop).sort(order).map((c) => list(c, live.filter((x) => x.parent_id === c.id).sort(order).map((x) => list(x, []))));
+  const none = open.filter((t) => !t.category_id || !ids.has(t.category_id));
+  if (none.length || !live.length) out.push({ key: 'none', category: null, items: sortTodos(none, sort), children: [], total: none.length });
   return out;
+}
+
+/** "Föreningen › Årsmöte" for a subcategory, the name for a category. */
+export function categoryPath(c: TodoCategory, categories: TodoCategory[]): string {
+  const parent = c.parent_id ? categories.find((x) => x.id === c.parent_id && !x.deleted_at) : undefined;
+  return parent ? `${parent.name} › ${c.name}` : c.name;
 }
 
 /** Done to-dos, most recently done first. */

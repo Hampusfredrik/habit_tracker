@@ -225,7 +225,7 @@ async function processPendingShares(): Promise<void> {
   if (!list.length || !remote || !state) return;
   const left: PendingShare[] = [];
   for (const p of list) {
-    const item = await (p.kind === 'routine' ? db.routines : db.trackers).get(p.itemId);
+    const item = await tableFor(p.kind).get(p.itemId);
     if (!item || item.deleted_at) continue;
     if (item.household_id !== state.householdId || item.dirty) {
       left.push(p); // not uploaded yet
@@ -240,6 +240,11 @@ async function processPendingShares(): Promise<void> {
     }
   }
   await db.meta.put({ key: PENDING_SHARES_KEY, value: left });
+}
+
+/** The local table of a kind of item that can be shared. */
+function tableFor(kind: ShareKind) {
+  return kind === 'routine' ? db.routines : kind === 'tracker' ? db.trackers : db.todoCategories;
 }
 
 export type NewShareResult = { status: 'ok' | 'queued' | 'failed'; emails: string[] };
@@ -270,7 +275,7 @@ export async function shareItem(kind: ShareKind, itemId: string, email: string):
   if (!remote || !userId) return 'failed';
   if (address === status.email?.toLowerCase()) return 'self';
   // The item must be on the server before it can be shared.
-  const table = kind === 'routine' ? db.routines : db.trackers;
+  const table = tableFor(kind);
   const before = await table.get(itemId);
   if (!before?.household_id || before.dirty) await syncNow();
   const item = await table.get(itemId);

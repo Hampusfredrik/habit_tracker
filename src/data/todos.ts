@@ -70,13 +70,17 @@ export async function saveTodo(draft: TodoDraft, editId?: string, d: HabitDB = d
       id = newId();
       await d.todos.add({ ...base, id, household_id: null, deleted_at: null, done_at: null, created_at: nowIso(), parent_id: null });
     }
-    if (draft.subtasks) await saveSubtasks(d, id, draft.subtasks);
+    if (draft.subtasks) await saveSubtasks(d, id, draft.subtasks, draft.categoryId);
+    // Subtasks carry their to-do's category, so they are shared along with it.
+    for (const s of await liveSubtasks(d, id)) {
+      if ((s.category_id ?? null) !== draft.categoryId) await d.todos.update(s.id, { category_id: draft.categoryId, updated_at: nowIso(), dirty: 1 });
+    }
     return id;
   });
 }
 
 /** Make a to-do's subtasks match the list: rename, add, and remove (soft) the ones left out. */
-async function saveSubtasks(d: HabitDB, parentId: string, drafts: SubtaskDraft[]): Promise<void> {
+async function saveSubtasks(d: HabitDB, parentId: string, drafts: SubtaskDraft[], categoryId: string | null): Promise<void> {
   const t = nowIso();
   const base = Date.now();
   const existing = (await d.todos.where('parent_id').equals(parentId).toArray()).filter((s) => !s.deleted_at);
@@ -91,7 +95,7 @@ async function saveSubtasks(d: HabitDB, parentId: string, drafts: SubtaskDraft[]
       if (old.title !== s.title || old.created_at !== created_at) await d.todos.update(old.id, { title: s.title, created_at, updated_at: t, dirty: 1 });
     } else {
       await d.todos.add({
-        id: newId(), parent_id: parentId, title: s.title, note: null, category_id: null, priority: 0, due_day: null, due_time: null,
+        id: newId(), parent_id: parentId, title: s.title, note: null, category_id: categoryId, priority: 0, due_day: null, due_time: null,
         done_at: null, created_at, household_id: null, updated_at: t, deleted_at: null, dirty: 1,
       });
     }
@@ -185,15 +189,24 @@ export async function restoreTodos(ids: string[], d: HabitDB = db): Promise<void
 }
 
 /** Add a category, or return the one with that name (case ignored). */
-export async function addCategory(name: string, d: HabitDB = db): Promise<string> {
+/**
+ * Add a category, or a subcategory under parentId, or return the one with that
+ * name in the same place (case ignored). A subcategory goes in its parent's list
+ * (household), and a subcategory can't have its own: one level.
+ */
+export async function addCategory(name: string, d: HabitDB = db, parentId: string | null = null): Promise<string> {
   const clean = name.trim().slice(0, CATEGORY_MAX);
   if (!clean) throw new Error('empty name');
   const all = await d.todoCategories.toArray();
-  const same = all.find((c) => !c.deleted_at && c.name.toLocaleLowerCase('sv') === clean.toLocaleLowerCase('sv'));
+  const parent = parentId ? all.find((c) => c.id === parentId && !c.deleted_at) : undefined;
+  const under = parent ? (parent.parent_id ?? parent.id) : null;
+  const siblings = all.filter((c) => !c.deleted_at && (c.parent_id ?? null) === under);
+  const same = siblings.find((c) => c.name.toLocaleLowerCase('sv') === clean.toLocaleLowerCase('sv'));
   if (same) return same.id;
   const id = newId();
-  const sort = Math.max(-1, ...all.map((c) => c.sort)) + 1;
-  await d.todoCategories.add({ id, name: clean, sort, household_id: null, updated_at: nowIso(), deleted_at: null, dirty: 1 });
+  const sort = Math.max(-1, ...siblings.map((c) => c.sort)) + 1;
+  const household = under ? (all.find((c) => c.id === under)?.household_id ?? null) : null;
+  await d.todoCategories.add({ id, name: clean, sort, parent_id: under, household_id: household, updated_at: nowIso(), deleted_at: null, dirty: 1 });
   return id;
 }
 
@@ -203,13 +216,36 @@ export async function renameCategory(id: string, name: string, d: HabitDB = db):
   await d.todoCategories.update(id, { name: clean, updated_at: nowIso(), dirty: 1 });
 }
 
-/** Remove a category. Its to-dos stay, with no category. */
+/** Remove a category and its subcategories. Their to-dos stay, with no category. */
 export async function deleteCategory(id: string, d: HabitDB = db): Promise<void> {
   const t = nowIso();
   await d.transaction('rw', d.todoCategories, d.todos, async () => {
-    await d.todoCategories.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
-    await d.todos.where('category_id').equals(id).modify({ category_id: null, updated_at: t, dirty: 1 });
+    const subs = (await d.todoCategories.filter((c) => c.parent_id === id && !c.deleted_at).primaryKeys()) as string[];
+    for (const c of [id, ...subs]) {
+      await d.todoCategories.update(c, { deleted_at: t, updated_at: t, dirty: 1 });
+      await d.todos.where('category_id').equals(c).modify({ category_id: null, updated_at: t, dirty: 1 });
+    }
   });
+}
+
+/** Older subtasks were saved without their to-do's category: give it to them (once, on start). */
+export async function fixSubtaskCategories(d: HabitDB = db): Promise<number> {
+  let n = 0;
+  await d.transaction('rw', d.todos, async () => {
+    const all = await d.todos.toArray();
+    const byId = new Map(all.map((t) => [t.id, t]));
+    for (const s of all) {
+      if (!s.parent_id || s.deleted_at) continue;
+      const parent = byId.get(s.parent_id);
+      // Only rows in the parent's own household can follow it (the household can't change).
+      if (!parent || parent.household_id !== s.household_id) continue;
+      if ((s.category_id ?? null) !== (parent.category_id ?? null)) {
+        await d.todos.update(s.id, { category_id: parent.category_id ?? null, updated_at: nowIso(), dirty: 1 });
+        n++;
+      }
+    }
+  });
+  return n;
 }
 
 // The chosen order and category filter are a view choice on this phone (localStorage).

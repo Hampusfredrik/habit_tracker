@@ -27,10 +27,10 @@ import { TabBar } from './components/TabBar';
 import { startSync } from './sync/controller';
 import { isSharedIn, useAccount } from './data/account';
 import { SharedInSheet } from './components/SharedInSheet';
-import { TodoView } from './components/TodoView';
+import { NewCategory, TodoView } from './components/TodoView';
 import { TodoSheet } from './components/TodoSheet';
 import { TodoCategoriesSheet } from './components/TodoCategoriesSheet';
-import { useTodoCategories, useTodos } from './data/todos';
+import { fixSubtaskCategories, useTodoCategories, useTodos } from './data/todos';
 import { subtasksByParent } from './lib/todos';
 import type { Todo } from './db';
 
@@ -138,7 +138,8 @@ export default function App() {
 
   // Sync (only if configured at build time; otherwise no network calls).
   useEffect(() => {
-    void startSync();
+    // Older subtasks get their to-do's category first, so they are uploaded (and shared) with it.
+    void fixSubtaskCategories().catch(() => 0).then(() => startSync());
   }, []);
 
   // First run: open the database and ask for persistent storage.
@@ -233,7 +234,8 @@ export default function App() {
           <>
             <TodoView todos={todos} categories={todoCategories} now={new Date(now)}
               onAdd={(category) => setTodoSheet({ todo: null, category })} onEdit={(t) => setTodoSheet({ todo: t })} onManage={() => setCategorySheet(true)} />
-            {todos.length === 0 && <EmptyState title={sv.todo.emptyTitle} body={sv.todo.emptyBody} />}
+            {todos.length === 0 && todoCategories.length === 0 && <EmptyState title={sv.todo.emptyTitle} body={sv.todo.emptyBody} />}
+            {todos.length === 0 && todoCategories.length === 0 && <NewCategory />}
           </>
         )}
         {tab === 'oversikt' && (

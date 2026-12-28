@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HabitDB, type Todo, type TodoCategory } from '../db';
-import { addCategory, clearDone, deleteCategory, deleteTodo, renameCategory, restoreTodo, restoreTodos, saveTodo, setTodoDone, undoDone } from '../data/todos';
-import { doneTodos, isLate, subtasksByParent, todoLists } from '../lib/todos';
+import { addCategory, fixSubtaskCategories, clearDone, deleteCategory, deleteTodo, renameCategory, restoreTodo, restoreTodos, saveTodo, setTodoDone, undoDone } from '../data/todos';
+import { categoryPath, doneTodos, isLate, subtasksByParent, todoLists } from '../lib/todos';
 import { todoBody } from '../../supabase/functions/habit_push/messages';
 import { makeBackup, parseBackup, restoreBackup } from '../data/backup';
 
@@ -30,6 +30,19 @@ describe('to-do order', () => {
     // No "none" list when everything has a category; one list when there are no categories.
     expect(todoLists([t({ category_id: 'a' })], cats, 'due').map((x) => x.key)).toEqual(['a', 'b', 'e']);
     expect(todoLists([t({ title: 'x' })], [], 'due').map((x) => x.key)).toEqual(['none']);
+  });
+
+  it('subcategories are lists inside their category, counted with it', () => {
+    const cats = [c('a', 'Föreningen', 0), { ...c('s', 'Årsmöte', 0), parent_id: 'a' }, { ...c('o', 'Föräldralös', 1), parent_id: 'gone' }];
+    const list = [t({ title: 'stämma', category_id: 'a' }), t({ title: 'fika', category_id: 's' }), t({ title: 'lokal', category_id: 's' })];
+    const g = todoLists(list, cats, 'created');
+    expect(g.map((x) => x.key)).toEqual(['a', 'o']); // a subcategory whose category is gone stands alone
+    expect(titles(g[0])).toEqual(['stämma']);
+    expect(g[0].children.map((x) => x.key)).toEqual(['s']);
+    expect(titles(g[0].children[0])).toEqual(['lokal', 'fika']);
+    expect(g[0].total).toBe(3);
+    expect(categoryPath(cats[1], cats)).toBe('Föreningen › Årsmöte');
+    expect(categoryPath(cats[0], cats)).toBe('Föreningen');
   });
 
   it('within a list: by date (overdue first, undated last), by priority, or newest first', () => {
@@ -150,6 +163,35 @@ describe('to-do data', () => {
     expect((await db.todos.get(id))?.remind_before).toBe(0);
     await saveTodo({ ...base, dueDay: '2026-12-30', dueTime: '09:30' }, id, db);
     expect((await db.todos.get(id))?.remind_before).toBeNull();
+  });
+
+  it('subcategories: added under a category, one level, removed with it', async () => {
+    const top = await addCategory('Föreningen', db);
+    const sub = await addCategory('Årsmöte', db, top);
+    expect(await db.todoCategories.get(sub)).toMatchObject({ parent_id: top, sort: 0 });
+    expect(await addCategory('årsmöte', db, top)).toBe(sub); // no duplicates in the same place
+    expect(await addCategory('Årsmöte', db)).not.toBe(sub); // the same name elsewhere is another one
+    const deeper = await addCategory('Fika', db, sub); // under a subcategory: goes beside it
+    expect((await db.todoCategories.get(deeper))?.parent_id).toBe(top);
+    const id = await saveTodo({ title: 'Kallelse', note: '', categoryId: sub, priority: 0, dueDay: null, dueTime: null }, undefined, db);
+    await deleteCategory(top, db);
+    expect((await db.todoCategories.get(sub))?.deleted_at).toBeTruthy();
+    expect((await db.todos.get(id))?.category_id).toBeNull();
+  });
+
+  it('subtasks carry their to-do\'s category, also when it changes and for older ones', async () => {
+    const a = await addCategory('A', db);
+    const b = await addCategory('B', db);
+    const draft = { title: 'X', note: '', priority: 0 as const, dueDay: null, dueTime: null };
+    const id = await saveTodo({ ...draft, categoryId: a, subtasks: [{ title: 'x1' }] }, undefined, db);
+    const [s1] = subtasksByParent(await db.todos.toArray()).get(id)!;
+    expect(s1.category_id).toBe(a);
+    await saveTodo({ ...draft, categoryId: b }, id, db);
+    expect((await db.todos.get(s1.id))?.category_id).toBe(b);
+    await db.todos.update(s1.id, { category_id: null }); // as saved by an older version
+    expect(await fixSubtaskCategories(db)).toBe(1);
+    expect((await db.todos.get(s1.id))?.category_id).toBe(b);
+    expect(await fixSubtaskCategories(db)).toBe(0);
   });
 
   it('is part of backups, and older backups without it still restore', async () => {

@@ -90,7 +90,7 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
     },
     async sharedPeople(me: string) {
       // Row-level security returns shares of your own items and shares made to you.
-      const { data, error } = await sb.from('habit_shares').select('routine_id,tracker_id,user_id,email,created_by,from_email');
+      const { data, error } = await sb.from('habit_shares').select('routine_id,tracker_id,todo_category_id,user_id,email,created_by,from_email');
       fail(error);
       return peopleFromShares((data ?? []) as ShareRow[], me);
     },
@@ -110,6 +110,7 @@ export function supabaseRemote(sb: SupabaseClient): Remote {
 interface ShareRow {
   routine_id: string | null;
   tracker_id?: string | null;
+  todo_category_id?: string | null;
   user_id: string | null;
   email: string;
   created_by: string;
@@ -127,7 +128,7 @@ export function peopleFromShares(rows: ShareRow[], me: string): Record<string, P
     if (p.userId !== me && !list.some((x) => x.userId === p.userId)) list.push(p);
   };
   for (const r of rows) {
-    const item = r.routine_id ?? r.tracker_id;
+    const item = r.routine_id ?? r.tracker_id ?? r.todo_category_id;
     if (!item) continue;
     out[item] ??= []; // shared, even if nobody has signed in to take it yet
     if (r.user_id === me) add(item, { userId: r.created_by, email: r.from_email });

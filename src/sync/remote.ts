@@ -18,6 +18,8 @@ export interface SharedIn {
   household_id: string;
   routine_id: string | null;
   tracker_id: string | null;
+  /** A to-do list (category), with its subcategories. */
+  todo_category_id?: string | null;
   from_email: string | null;
 }
 
@@ -27,7 +29,7 @@ export interface Access {
   shared: SharedIn[];
 }
 
-export type ShareKind = 'routine' | 'tracker';
+export type ShareKind = 'routine' | 'tracker' | 'todo_category';
 
 /** Someone else taking part in a shared routine. */
 export interface Person {

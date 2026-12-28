@@ -12,8 +12,8 @@ import type { Access, Cursor, Person, Remote, RemoteTable, Row, SharedIn } from 
 
 type LocalTable = 'routines' | 'routineChecks' | 'trackers' | 'variables' | 'entries' | 'todoCategories' | 'todos';
 
-/** Tables someone an item is shared with may write to. Routines, trackers and variables are the owner's. */
-const SHARED_WRITABLE: ReadonlySet<LocalTable> = new Set(['routineChecks', 'entries']);
+/** Tables someone an item is shared with may write to. Routines, trackers, variables and categories are the owner's. */
+const SHARED_WRITABLE: ReadonlySet<LocalTable> = new Set(['routineChecks', 'entries', 'todos']);
 
 /** Parents before children, so foreign keys hold on the server. */
 export const TABLES: { local: LocalTable; remote: RemoteTable; columns: string[]; timestamps: string[] }[] = [
@@ -44,7 +44,7 @@ export const TABLES: { local: LocalTable; remote: RemoteTable; columns: string[]
   },
   {
     local: 'todoCategories', remote: 'habit_todo_categories',
-    columns: ['id', 'household_id', 'name', 'sort', 'updated_at', 'deleted_at'],
+    columns: ['id', 'household_id', 'name', 'sort', 'parent_id', 'updated_at', 'deleted_at'],
     timestamps: ['updated_at', 'deleted_at'],
   },
   {
@@ -168,7 +168,11 @@ async function claimLocalRows(d: HabitDB, state: SyncState): Promise<void> {
   const parentHousehold = async (table: 'routines' | 'trackers', id: string) => (await d.table(table).get(id))?.household_id ?? own;
   await d.transaction('rw', [d.routines, d.trackers, d.variables, d.routineChecks, d.entries, d.todoCategories, d.todos], async () => {
     await d.todoCategories.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
-    await d.todos.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
+    // A to-do goes with its category: into someone else's list if it is in one shared with you.
+    for (const t of await d.todos.filter((r) => r.household_id === null).toArray()) {
+      const cat = t.category_id ? await d.todoCategories.get(t.category_id) : undefined;
+      await d.todos.update(t.id, { household_id: cat?.household_id ?? own, dirty: 1 });
+    }
     await d.routines.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
     await d.trackers.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
     for (const v of await d.variables.filter((r) => r.household_id === null).toArray()) {
@@ -191,12 +195,22 @@ async function dropUnshared(d: HabitDB, state: SyncState, access: Access): Promi
   const own = new Set(access.households.length ? access.households : [state.householdId]);
   const routines = new Set(access.shared.map((s) => s.routine_id).filter(Boolean));
   const trackers = new Set(access.shared.map((s) => s.tracker_id).filter(Boolean));
+  const lists = new Set(access.shared.map((s) => s.todo_category_id).filter(Boolean));
   const foreign = (r: { household_id: string | null }) => r.household_id !== null && !own.has(r.household_id);
   let dropped = 0;
+  await d.transaction('rw', [d.todoCategories, d.todos], async () => {
+    // A shared list keeps its subcategories; to-dos stay while their category does.
+    const keep = new Set((await d.todoCategories.filter((c) => foreign(c) && (lists.has(c.id) || (!!c.parent_id && lists.has(c.parent_id)))).primaryKeys()) as string[]);
+    const goneC = (await d.todoCategories.filter((c) => foreign(c) && !keep.has(c.id)).primaryKeys()) as string[];
+    const goneTodos = (await d.todos.filter((t) => foreign(t) && !(t.category_id && keep.has(t.category_id))).primaryKeys()) as string[];
+    dropped += goneC.length;
+    if (goneTodos.length) await d.todos.bulkDelete(goneTodos);
+    if (goneC.length) await d.todoCategories.bulkDelete(goneC);
+  });
   await d.transaction('rw', [d.routines, d.trackers, d.variables, d.routineChecks, d.entries], async () => {
     const goneR = (await d.routines.filter((r) => foreign(r) && !routines.has(r.id)).primaryKeys()) as string[];
     const goneT = (await d.trackers.filter((r) => foreign(r) && !trackers.has(r.id)).primaryKeys()) as string[];
-    dropped = goneR.length + goneT.length;
+    dropped += goneR.length + goneT.length;
     if (goneR.length) {
       await d.routineChecks.where('routine_id').anyOf(goneR).delete();
       await d.routines.bulkDelete(goneR);
@@ -283,7 +297,7 @@ async function pull(d: HabitDB, remote: Remote, state: SyncState, access: Access
   for (const s of access.shared) {
     if (s.household_id === state.householdId) continue;
     const ids = byHousehold.get(s.household_id) ?? [];
-    ids.push(String(s.routine_id ?? s.tracker_id));
+    ids.push(String(s.routine_id ?? s.tracker_id ?? s.todo_category_id));
     byHousehold.set(s.household_id, ids);
   }
   for (const [hid, ids] of byHousehold) {

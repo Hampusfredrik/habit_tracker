@@ -6,6 +6,8 @@ import { addCategory, CATEGORY_MAX, deleteTodo, NOTE_MAX, restoreTodo, saveTodo,
 import { showToast } from '../lib/toast';
 import { MinusIcon, SmallPlusIcon } from './Icons';
 import { Switch } from './RoutineSheet';
+import { isSharedIn, useAccount } from '../data/account';
+import { categoryPath } from '../lib/todos';
 import { useSyncStatus } from '../sync/controller';
 import { enableDevice, pushSupport, type EnableResult } from '../push/push';
 
@@ -49,6 +51,14 @@ export function TodoSheet({ todo, subtasks, categories, today, initialCategory =
   const [categoryId, setCategoryId] = useState<string | null>(todo ? todo.category_id : initialCategory);
   const [priority, setPriority] = useState<Priority>(todo?.priority ?? 0);
   const [newCat, setNewCat] = useState<string | null>(null);
+  const account = useAccount();
+  // A saved to-do stays in its owner's lists (its household can't change on the server):
+  // one in a list shared with you can only move between that person's categories.
+  const foreign = !!todo && isSharedIn(todo, account);
+  const order = (a: TodoCategory, b: TodoCategory) => categoryPath(a, categories).localeCompare(categoryPath(b, categories), 'sv');
+  const choices = categories
+    .filter((c) => (!todo ? true : foreign ? c.household_id === todo.household_id : !isSharedIn(c, account)))
+    .sort((a, b) => (a.household_id === b.household_id ? 0 : isSharedIn(a, account) ? 1 : -1) || order(a, b));
   const [subs, setSubs] = useState<SubtaskDraft[]>(() => subtasks.map((s) => ({ id: s.id, title: s.title })));
   const setSubAt = (i: number, title: string) => setSubs((x) => x.map((s, j) => (j === i ? { ...s, title } : s)));
   const [busy, setBusy] = useState(false);
@@ -190,16 +200,18 @@ export function TodoSheet({ todo, subtasks, categories, today, initialCategory =
         <div className="field">
           <span id={`${ids}-cat`} className="label">{sv.todo.category}</span>
           <div className="person-chips" role="group" aria-labelledby={`${ids}-cat`}>
-            <button type="button" className="chip" aria-pressed={categoryId === null && newCat === null} onClick={() => { setCategoryId(null); setNewCat(null); }}>
-              {sv.todo.noneCategory}
-            </button>
-            {categories.map((c) => (
+            {!foreign && (
+              <button type="button" className="chip" aria-pressed={categoryId === null && newCat === null} onClick={() => { setCategoryId(null); setNewCat(null); }}>
+                {sv.todo.noneCategory}
+              </button>
+            )}
+            {choices.map((c) => (
               <button key={c.id} type="button" className="chip" aria-pressed={categoryId === c.id && newCat === null}
                 onClick={() => { setCategoryId(c.id); setNewCat(null); }}>
-                {c.name}
+                {categoryPath(c, categories)}
               </button>
             ))}
-            {newCat === null && (
+            {newCat === null && !foreign && (
               <button type="button" className="person-chip" onClick={() => setNewCat('')}><SmallPlusIcon />{sv.todo.newCategory}</button>
             )}
           </div>

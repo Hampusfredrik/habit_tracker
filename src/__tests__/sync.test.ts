@@ -3,7 +3,7 @@ import { HabitDB } from '../db';
 import { checkId, deleteRoutine, loadDoneSlots, loadOthersDone, saveRoutine, setSlot } from '../data/routines';
 import { addEntry, saveTracker, updateEntry } from '../data/trackers';
 import { isSharedIn, loadAccount } from '../data/account';
-import { addCategory, saveTodo, setTodoDone } from '../data/todos';
+import { addCategory, renameCategory, saveTodo, setTodoDone } from '../data/todos';
 import { dirtyCount, ensureHousehold, isNews, loadState, PULL_PAGE, syncOnce, TABLES, type SyncState } from '../sync/engine';
 import type { Cursor, Remote, RemoteTable, Row, ShareKind } from '../sync/remote';
 import { syncConfig } from '../sync/config';
@@ -14,6 +14,7 @@ interface FakeShare {
   household_id: string;
   routine_id: string | null;
   tracker_id: string | null;
+  todo_category_id: string | null;
   email: string;
   user_id: string | null;
   from_email: string;
@@ -48,17 +49,27 @@ class FakeServer {
     const member = (hid: unknown) => s.members.get(String(hid))?.has(userId) ?? false;
     const sharedRoutine = (id: unknown) => s.shareRows.some((x) => x.routine_id === id && x.user_id === userId);
     const sharedTracker = (id: unknown) => s.shareRows.some((x) => x.tracker_id === id && x.user_id === userId);
+    // As habit_shared_todo_category(): the category or the one it sits under, in the same household.
+    const sharedList = (cid: unknown, hid: unknown) => {
+      if (!cid) return false;
+      const parent = s.tables.get('habit_todo_categories')?.get(String(cid));
+      const ids = [cid, parent?.household_id === hid ? parent?.parent_id : null].filter(Boolean);
+      return s.shareRows.some((x) => x.household_id === hid && x.user_id === userId && ids.includes(x.todo_category_id));
+    };
     const canRead = (t: RemoteTable, r: Row) => {
       if (member(r.household_id)) return true;
       if (t === 'habit_routines') return sharedRoutine(r.id);
       if (t === 'habit_routine_checks') return sharedRoutine(r.routine_id);
       if (t === 'habit_trackers') return sharedTracker(r.id);
+      if (t === 'habit_todo_categories') return sharedList(r.id, r.household_id);
+      if (t === 'habit_todos') return sharedList(r.category_id, r.household_id);
       return sharedTracker(r.tracker_id); // variables, entries
     };
     const canWrite = (t: RemoteTable, r: Row) =>
       member(r.household_id) ||
       (t === 'habit_routine_checks' && sharedRoutine(r.routine_id)) ||
-      (t === 'habit_entries' && sharedTracker(r.tracker_id));
+      (t === 'habit_entries' && sharedTracker(r.tracker_id)) ||
+      (t === 'habit_todos' && sharedList(r.category_id, r.household_id));
     const table = (t: RemoteTable) => {
       if (!s.tables.has(t)) s.tables.set(t, new Map());
       return s.tables.get(t)!;
@@ -97,7 +108,7 @@ class FakeServer {
         for (const x of s.shareRows) if (x.email === em && !x.user_id) Object.assign(x, { user_id: userId, accepted_at: new Date(s.clock).toISOString() });
         return {
           households: [...s.members].filter(([, u]) => u.has(userId)).map(([h]) => h),
-          shared: s.shareRows.filter((x) => x.user_id === userId).map(({ id, household_id, routine_id, tracker_id, from_email }) => ({ id, household_id, routine_id, tracker_id, from_email })),
+          shared: s.shareRows.filter((x) => x.user_id === userId).map(({ id, household_id, routine_id, tracker_id, todo_category_id, from_email }) => ({ id, household_id, routine_id, tracker_id, todo_category_id, from_email })),
         };
       },
       async createHousehold(id) {
@@ -108,10 +119,11 @@ class FakeServer {
       },
       async share(kind: ShareKind, itemId, hid, email) {
         if (!member(hid)) throw new Error('new row violates row-level security policy');
-        const parent = table(kind === 'routine' ? 'habit_routines' : 'habit_trackers').get(itemId);
+        const parent = table(kind === 'routine' ? 'habit_routines' : kind === 'tracker' ? 'habit_trackers' : 'habit_todo_categories').get(itemId);
         if (!parent || parent.household_id !== hid) throw new Error('violates foreign key constraint');
         s.shareRows.push({
           id: `share-${++s.seq}`, household_id: hid, routine_id: kind === 'routine' ? itemId : null, tracker_id: kind === 'tracker' ? itemId : null,
+          todo_category_id: kind === 'todo_category' ? itemId : null,
           email, user_id: null, from_email: FakeServer.email(userId), created_by: userId, accepted_at: null,
         });
       },
@@ -193,6 +205,48 @@ async function sharedRoutineSetup(mode: 'shared' | 'each') {
 const doneOn = async (d: HabitDB, rid: string, day: string) => (await loadDoneSlots(d)).get(rid)?.has(`${day}|0`) ?? false;
 
 describe('sync engine', () => {
+  it('shares a to-do list: the other person sees it with its subcategories and can add and tick off', async () => {
+    const server = new FakeServer();
+    const a = device();
+    const sa = await signIn(a, server, 'userA');
+    const list = await addCategory('Föreningen', a);
+    const sub = await addCategory('Årsmöte', a, list);
+    const other = await addCategory('Privat', a);
+    const t1 = await saveTodo({ title: 'Boka lokal', note: '', categoryId: sub, priority: 0, dueDay: null, dueTime: null, subtasks: [{ title: 'Ringa' }] }, undefined, a);
+    await saveTodo({ title: 'Hemligt', note: '', categoryId: other, priority: 0, dueDay: null, dueTime: null }, undefined, a);
+    await saveTodo({ title: 'Inget', note: '', categoryId: null, priority: 0, dueDay: null, dueTime: null }, undefined, a);
+    await run(a, sa);
+    await sa.remote.share('todo_category', list, sa.state.householdId, FakeServer.email('userB'));
+
+    const b = device();
+    const sb = await signIn(b, server, 'userB');
+    await run(b, sb);
+    expect((await b.todoCategories.toArray()).map((c) => c.name).sort()).toEqual(['Föreningen', 'Årsmöte']);
+    expect((await b.todos.toArray()).map((t) => t.title).sort()).toEqual(['Boka lokal', 'Ringa']);
+
+    // B adds a to-do in the shared list and ticks one off; A gets both.
+    await wait();
+    const t2 = await saveTodo({ title: 'Köpa fika', note: '', categoryId: list, priority: 0, dueDay: null, dueTime: null }, undefined, b);
+    await setTodoDone(t1, true, b);
+    await run(b, sb);
+    expect((await b.todos.get(t2))?.household_id).toBe(sa.state.householdId);
+    await run(a, sa);
+    expect((await a.todos.get(t2))?.title).toBe('Köpa fika');
+    expect((await a.todos.get(t1))?.done_at).toBeTruthy();
+
+    // B can't rename A's list: the change stays on B's phone.
+    await renameCategory(list, 'Mitt', b);
+    await run(b, sb);
+    expect(server.rows('habit_todo_categories').find((r) => r.id === list)?.name).toBe('Föreningen');
+
+    // A stops sharing: it leaves B's phone.
+    const [share] = await sa.remote.shares('todo_category', list);
+    await sa.remote.unshare(share.id);
+    await run(b, sb);
+    expect(await b.todoCategories.count()).toBe(0);
+    expect(await b.todos.count()).toBe(0);
+  });
+
   it('syncs to-dos and categories between the same account\'s phones, and not to others', async () => {
     const server = new FakeServer();
     const a = device();
