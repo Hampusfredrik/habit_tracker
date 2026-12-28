@@ -14,7 +14,8 @@ import { isDone, planned } from './lib/routines';
 import { useDoneSlots, useRoutines } from './data/routines';
 import { RoutinesView } from './components/RoutinesView';
 import { RoutineSheet } from './components/RoutineSheet';
-import { DEFAULT_TAB, hashForTab, tabFromHash, type Tab } from './lib/nav';
+import { defaultTab, hashForTab, tabFromHash, type Tab } from './lib/nav';
+import { Dashboard } from './components/Dashboard';
 import { loadThemePref, resolveDark, saveThemePref, type ThemePref } from './lib/theme';
 import { hideToast, showToast, useToast } from './lib/toast';
 import { DayHeader } from './components/DayHeader';
@@ -23,7 +24,7 @@ import { SettingsScreen } from './components/SettingsScreen';
 import { OverviewScreen } from './components/OverviewScreen';
 import { ExportSheet } from './components/ExportSheet';
 import { FULL_CARD_MAX } from './components/TrackersView';
-import { TabBar } from './components/TabBar';
+import { SideBar, TabBar } from './components/TabBar';
 import { startSync } from './sync/controller';
 import { isSharedIn, useAccount } from './data/account';
 import { SharedInSheet } from './components/SharedInSheet';
@@ -113,7 +114,7 @@ export default function App() {
   const changeTab = useCallback((t: Tab) => {
     setTab(t);
     setOpenTracker(null);
-    const h = t === DEFAULT_TAB && !location.hash ? '' : hashForTab(t);
+    const h = t === defaultTab() && !location.hash ? '' : hashForTab(t);
     if (h && location.hash !== h) history.replaceState(null, '', h);
   }, []);
 
@@ -178,7 +179,22 @@ export default function App() {
 
   return (
     <div className="app">
-      <main className="screen" key={tab}>
+      <main className={'screen' + (tab === 'start' ? ' wide' : '')} key={tab}>
+        {tab === 'start' && routines && doneSlots && todos && todoCategories && activeTrackers && variables && entries && (
+          <Dashboard routines={routines} done={doneSlots} todos={todos} categories={todoCategories} trackers={activeTrackers}
+            variables={variables} entries={entries} today={today} now={new Date(now)}
+            onEditRoutine={(r) => setSheet({ kind: 'routine', item: r })}
+            onAddRoutine={() => setSheet({ kind: 'routine', item: null })}
+            onAddTodo={() => setTodoSheet({ todo: null })}
+            onEditTodo={(t) => setTodoSheet({ todo: t })}
+            onOpenTracker={(t) => {
+              setSelected(today);
+              changeTab('trackers');
+              const active = variables.filter((v) => v.tracker_id === t.id && !v.archived).length;
+              if (active > FULL_CARD_MAX) setOpenTracker(t.id);
+            }}
+            onGo={changeTab} />
+        )}
         {tab === 'rutiner' && (
           <>
             <DayHeader
@@ -264,6 +280,7 @@ export default function App() {
         {tab === 'installningar' && <SettingsScreen theme={theme} onTheme={chooseTheme} persisted={persisted} />}
       </main>
       <TabBar current={tab} onChange={changeTab} />
+      <SideBar current={tab} onChange={changeTab} />
       {todoSheet && todoCategories && (
         <TodoSheet key={'d' + (todoSheet.todo?.id ?? 'new')} todo={todoSheet.todo} categories={todoCategories} today={today}
           subtasks={todoSheet.todo && todos ? (subtasksByParent(todos).get(todoSheet.todo.id) ?? []) : []}
@@ -281,7 +298,7 @@ export default function App() {
           today={today}
           initialName={sheet.name}
           onClose={() => setSheet(null)}
-          onSaved={(_, isNew) => { if (isNew) { setSelected(today); changeTab('rutiner'); } }}
+          onSaved={(_, isNew) => { if (isNew && tab !== 'start') { setSelected(today); changeTab('rutiner'); } }}
           onToast={setToast}
         />
       )}

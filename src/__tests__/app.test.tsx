@@ -38,7 +38,7 @@ describe('App shell', () => {
     await act(async () => root.render(<App />));
     await flush();
 
-    const tabs = Array.from(el.querySelectorAll<HTMLButtonElement>('nav button'));
+    const tabs = Array.from(el.querySelectorAll<HTMLButtonElement>('nav.tabbar button'));
     expect(tabs.map((b) => b.textContent)).toEqual([sv.tabs.routines, sv.tabs.trackers, sv.tabs.todo, sv.tabs.overview, sv.tabs.settings]);
 
     await waitForText(el, sv.empty.routinesTitle);

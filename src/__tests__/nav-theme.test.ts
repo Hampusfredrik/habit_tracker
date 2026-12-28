@@ -10,6 +10,8 @@ describe('nav', () => {
     expect(tabFromHash('#oversikt')).toBe('oversikt');
     expect(tabFromHash('#/installningar?x=1')).toBe('installningar');
     expect(tabFromHash('#/nope')).toBe('rutiner');
+    expect(tabFromHash('', true)).toBe('start'); // on a computer: the start page
+    expect(tabFromHash('#/start', false)).toBe('start');
     expect(hashForTab('trackers')).toBe('#/trackers');
   });
 });

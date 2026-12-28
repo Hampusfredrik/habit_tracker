@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HabitDB, type Todo, type TodoCategory } from '../db';
+import { HabitDB, type Routine, type Todo, type TodoCategory } from '../db';
 import { addCategory, fixSubtaskCategories, clearDone, deleteCategory, deleteTodo, renameCategory, restoreTodo, restoreTodos, saveTodo, setTodoDone, undoDone } from '../data/todos';
 import { categoryPath, doneTodos, isLate, subtasksByParent, todoLists } from '../lib/todos';
 import { todoBody } from '../../supabase/functions/habit_push/messages';
@@ -225,5 +225,38 @@ describe('to-do reminder texts', () => {
     expect(todoBody('14:00', 15)).toBe('Om 15 min, kl. 14:00.');
     expect(todoBody('14:00', 60)).toBe('Om 1 tim, kl. 14:00.');
     expect(todoBody('14:00', 1440)).toBe('I morgon kl. 14:00.');
+  });
+});
+
+import { agenda, dayProgress, greeting, longestStreak } from '../lib/dashboard';
+
+describe('start page figures', () => {
+  const now = new Date(2027, 0, 10, 12, 0);
+  const todo = (o: Partial<Todo>): Todo => ({ id: Math.random().toString(36), title: 'x', note: null, category_id: null, priority: 0, due_day: null, due_time: null,
+    done_at: null, created_at: '2027-01-01T00:00:00Z', household_id: null, updated_at: '', deleted_at: null, ...o });
+  it('sorts open to-dos into late, today, the next 7 days and undated', () => {
+    const a = agenda([
+      todo({ title: 'igår', due_day: '2027-01-09' }),
+      todo({ title: 'imorse', due_day: '2027-01-10', due_time: '08:00' }),
+      todo({ title: 'ikväll', due_day: '2027-01-10', due_time: '19:00' }),
+      todo({ title: 'om en vecka', due_day: '2027-01-17' }),
+      todo({ title: 'om åtta dagar', due_day: '2027-01-18' }),
+      todo({ title: 'klar', due_day: '2027-01-10', done_at: 'x' }),
+      todo({ title: 'deluppgift', due_day: '2027-01-10', parent_id: 'p' }),
+      todo({ title: 'odaterad' }),
+    ], now);
+    expect(a.late.map((t) => t.title)).toEqual(['igår', 'imorse']);
+    expect(a.today.map((t) => t.title)).toEqual(['ikväll']);
+    expect(a.soon.map((t) => t.title)).toEqual(['om en vecka']);
+    expect(a.undated).toBe(1);
+    expect(a.open).toBe(6);
+  });
+  it('counts check-offs and greets by the time of day', () => {
+    const r = { id: 'r', name: 'Läsa', days: [0, 1, 2, 3, 4, 5, 6], target: 2, pauses: [], created_at: '2026-01-01T00:00:00Z' } as unknown as Routine;
+    const done = new Map([['r', new Set(['2027-01-10|0', '2027-01-09|0', '2027-01-09|1'])]]);
+    expect(dayProgress([r], done, now)).toMatchObject({ done: 0, planned: 1, pct: 50 });
+    expect(longestStreak([r], done, now)?.days).toBe(1);
+    expect(greeting(new Date(2027, 0, 10, 7))).toBe('morning');
+    expect(greeting(new Date(2027, 0, 10, 21))).toBe('evening');
   });
 });
