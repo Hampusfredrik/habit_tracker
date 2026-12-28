@@ -113,6 +113,10 @@ export interface Todo extends SyncFields {
   created_at: string; // ISO
   /** Set on a subtask (deluppgift): the to-do it belongs to. One level only. */
   parent_id?: string | null;
+  /** Reminder: minutes before the time (0 = at the time); null = none. Needs a day and a time. */
+  remind_before?: number | null;
+  /** The time zone the day and time are in, for the server that sends the reminder. */
+  remind_tz?: string | null;
 }
 
 export class HabitDB extends Dexie {

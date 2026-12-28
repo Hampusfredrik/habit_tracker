@@ -528,6 +528,11 @@ export const sv = {
     newCategoryPlaceholder: 'Namn, t.ex. Hemma',
     addCategory: 'Lägg till',
     priority: 'Prioritet',
+    remind: 'Påminnelse',
+    remindOptions: [[null, 'Ingen'], [0, 'Vid tiden'], [15, '15 min före'], [60, '1 tim före'], [1440, '1 dag före']] as [number | null, string][],
+    remindHint: 'En notis till dina telefoner där notiser är på, om uppgiften inte är klar.',
+    remindSignIn: 'Logga in under Inställningar för att få påminnelser.',
+    remindAria: 'Har påminnelse',
     deleteTodo: 'Ta bort',
     // Categories sheet
     categoriesTitle: 'Kategorier',

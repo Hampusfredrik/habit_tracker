@@ -33,11 +33,22 @@ export interface TodoDraft {
   priority: Priority;
   dueDay: string | null;
   dueTime: string | null;
+  /** Minutes before the time to remind (0 = at the time); null or left out = no reminder. */
+  remindBefore?: number | null;
 }
 
 export const TITLE_MAX = 200;
 export const NOTE_MAX = 2000;
 export const CATEGORY_MAX = 40;
+
+/** The phone's time zone, which the day and time are in. */
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+/** A reminder only with a day and a time. */
+function remindFields(draft: TodoDraft): { remind_before: number | null; remind_tz: string | null } {
+  const on = !!draft.dueDay && !!draft.dueTime && draft.remindBefore != null;
+  return on ? { remind_before: draft.remindBefore!, remind_tz: zone() } : { remind_before: null, remind_tz: null };
+}
 
 /** Create a to-do (editId undefined) or update one. Returns its id. */
 export async function saveTodo(draft: TodoDraft, editId?: string, d: HabitDB = db): Promise<string> {
@@ -48,6 +59,7 @@ export async function saveTodo(draft: TodoDraft, editId?: string, d: HabitDB = d
     priority: draft.priority,
     due_day: draft.dueDay,
     due_time: draft.dueDay ? draft.dueTime : null,
+    ...remindFields(draft),
     updated_at: nowIso(),
     dirty: 1 as const,
   };

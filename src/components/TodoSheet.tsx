@@ -6,6 +6,8 @@ import { addCategory, CATEGORY_MAX, deleteTodo, NOTE_MAX, restoreTodo, saveTodo,
 import { showToast } from '../lib/toast';
 import { MinusIcon, SmallPlusIcon } from './Icons';
 import { Switch } from './RoutineSheet';
+import { useSyncStatus } from '../sync/controller';
+import { enableDevice, pushSupport, type EnableResult } from '../push/push';
 
 interface Props {
   todo: Todo | null;
@@ -28,6 +30,21 @@ export function TodoSheet({ todo, subtasks, categories, today, initialCategory =
   const [dateOn, setDateOn] = useState(!!todo?.due_day);
   const [day, setDay] = useState(todo?.due_day ?? dayKey(today));
   const [timeOn, setTimeOn] = useState(!!todo?.due_time);
+  const st = useSyncStatus();
+  const signedIn = st.configured && !!st.email;
+  // New to-dos with a time remind at the time, if reminders can work at all.
+  const [remind, setRemind] = useState<number | null>(todo ? (todo.remind_before ?? null) : signedIn ? 0 : null);
+  const [remindNote, setRemindNote] = useState('');
+  const pickRemind = async (v: number | null) => {
+    setRemind(v);
+    setRemindNote('');
+    if (v === null || !signedIn) return;
+    // Asks for permission the first time; needs this tap (browsers only ask on a user action).
+    if (pushSupport() !== 'ok' || typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+      const r: EnableResult = await enableDevice();
+      if (r !== 'ok') setRemindNote(sv.reminder[r]);
+    }
+  };
   const [time, setTime] = useState(todo?.due_time ?? '09:00');
   const [categoryId, setCategoryId] = useState<string | null>(todo ? todo.category_id : initialCategory);
   const [priority, setPriority] = useState<Priority>(todo?.priority ?? 0);
@@ -55,6 +72,7 @@ export function TodoSheet({ todo, subtasks, categories, today, initialCategory =
         title, note, categoryId: cat, priority, subtasks: subs,
         dueDay: dateOn ? day : null,
         dueTime: dateOn && timeOn && /^\d{2}:\d{2}$/.test(time) ? time : null,
+        remindBefore: remind,
       }, todo?.id);
       onClose();
     } finally {
@@ -140,6 +158,19 @@ export function TodoSheet({ todo, subtasks, categories, today, initialCategory =
                 )}
                 <Switch on={timeOn} labelledBy={`${ids}-time`} onToggle={() => setTimeOn((v) => !v)} />
               </div>
+              {timeOn && (
+                <div className="group-row todo-remind">
+                  <span id={`${ids}-remind`} className="row-label">{sv.todo.remind}</span>
+                  <div className="todo-remind-chips" role="group" aria-labelledby={`${ids}-remind`}>
+                    {sv.todo.remindOptions.map(([v, label]) => (
+                      <button key={label} type="button" className="chip" aria-pressed={remind === v} onClick={() => void pickRemind(v)}>{label}</button>
+                    ))}
+                  </div>
+                  {remind !== null && (
+                    <span className="hint">{remindNote || (signedIn ? sv.todo.remindHint : sv.todo.remindSignIn)}</span>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>

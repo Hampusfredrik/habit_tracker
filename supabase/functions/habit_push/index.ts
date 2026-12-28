@@ -1,17 +1,19 @@
-// Edge Function `habit_push`: sends routine reminders as Web Push messages.
+// Edge Function `habit_push`: sends routine and to-do reminders as Web Push messages.
 //
 // GET  → { publicKey }: the VAPID public key the app subscribes with. The key
 //        pair is made here on first use and kept in habit_push_keys (service
 //        role only), so the private key never leaves the server.
 // POST → sends the reminders that are due now. Called by pg_cron through
 //        habit_reminders_tick() only when something is due. It takes no input:
-//        what to send comes from habit_take_due_reminders(), which marks each
-//        reminder as handled, so a stray call can't send anything extra.
+//        what to send comes from habit_take_due_reminders() and
+//        habit_take_due_todo_reminders(), which mark each reminder as handled,
+//        so a stray call can't send anything extra.
 //
 // Deployed with verify_jwt = false: the GET is public by design and the POST
 // only does what is already due.
 
 import { generateVapidKeys, sendPush, type VapidKeys } from './webpush.ts';
+import { todoBody } from './messages.ts';
 
 const SUBJECT = 'https://hampusfredrik.github.io/habit_tracker/';
 const APP_URL = 'https://hampusfredrik.github.io/habit_tracker/';
@@ -78,17 +80,36 @@ function message(d: Due) {
   return { title: d.routine_name, body, tag: `routine-${d.routine_id}-${d.slot}`, url: APP_URL };
 }
 
+interface DueTodo {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  todo_id: string;
+  title: string;
+  due_time: string; // HH:MM
+  remind_before: number; // minutes
+}
+
+function todoMessage(d: DueTodo) {
+  return { title: d.title, body: todoBody(d.due_time, d.remind_before), tag: `todo-${d.todo_id}`, url: `${APP_URL}#/attgora` };
+}
+
 async function sendDue(): Promise<{ sent: number; gone: number; failed: number }> {
-  const due = (await (await rest('rpc/habit_take_due_reminders', { method: 'POST', body: '{}' })).json()) as Due[];
+  const routines = (await (await rest('rpc/habit_take_due_reminders', { method: 'POST', body: '{}' })).json()) as Due[];
+  const todos = (await (await rest('rpc/habit_take_due_todo_reminders', { method: 'POST', body: '{}' })).json()) as DueTodo[];
+  const due: { sub: Due | DueTodo; msg: ReturnType<typeof message> }[] = [
+    ...routines.map((d) => ({ sub: d, msg: message(d) })),
+    ...todos.map((d) => ({ sub: d, msg: todoMessage(d) })),
+  ];
   if (!due.length) return { sent: 0, gone: 0, failed: 0 };
   const keys = await vapidKeys();
   let sent = 0;
   let failed = 0;
   const gone: string[] = [];
   await Promise.all(
-    due.map(async (d) => {
+    due.map(async ({ sub: d, msg }) => {
       try {
-        const r = await sendPush(d, message(d), keys, SUBJECT, { ttl: 3600 });
+        const r = await sendPush(d, msg, keys, SUBJECT, { ttl: 3600 });
         if (r.gone) gone.push(d.endpoint);
         else if (r.status >= 200 && r.status < 300) sent++;
         else {
@@ -101,7 +122,7 @@ async function sendDue(): Promise<{ sent: number; gone: number; failed: number }
       }
     }),
   );
-  for (const endpoint of gone) {
+  for (const endpoint of new Set(gone)) {
     await rest(`habit_push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`, { method: 'DELETE' });
   }
   return { sent, gone: gone.length, failed };

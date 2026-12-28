@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HabitDB, type Todo, type TodoCategory } from '../db';
 import { addCategory, clearDone, deleteCategory, deleteTodo, renameCategory, restoreTodo, restoreTodos, saveTodo, setTodoDone, undoDone } from '../data/todos';
 import { doneTodos, filterByCategory, groupTodos, isLate, subtasksByParent } from '../lib/todos';
+import { todoBody } from '../../supabase/functions/habit_push/messages';
 import { makeBackup, parseBackup, restoreBackup } from '../data/backup';
 
 const labels = {
@@ -155,6 +156,20 @@ describe('to-do data', () => {
     expect(cleared.sort()).toEqual([id, a.id].sort());
   });
 
+  it('reminders: only with a day and a time, in this phone\'s time zone', async () => {
+    const base = { title: 'Ringa', note: '', categoryId: null, priority: 0 as const };
+    const id = await saveTodo({ ...base, dueDay: '2026-12-30', dueTime: '09:30', remindBefore: 15 }, undefined, db);
+    expect(await db.todos.get(id)).toMatchObject({ remind_before: 15, remind_tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    await saveTodo({ ...base, dueDay: '2026-12-30', dueTime: null, remindBefore: 15 }, id, db);
+    expect(await db.todos.get(id)).toMatchObject({ remind_before: null, remind_tz: null });
+    await saveTodo({ ...base, dueDay: null, dueTime: null, remindBefore: 0 }, id, db);
+    expect((await db.todos.get(id))?.remind_before).toBeNull();
+    await saveTodo({ ...base, dueDay: '2026-12-30', dueTime: '09:30', remindBefore: 0 }, id, db);
+    expect((await db.todos.get(id))?.remind_before).toBe(0);
+    await saveTodo({ ...base, dueDay: '2026-12-30', dueTime: '09:30' }, id, db);
+    expect((await db.todos.get(id))?.remind_before).toBeNull();
+  });
+
   it('is part of backups, and older backups without it still restore', async () => {
     const cat = await addCategory('Hemma', db);
     await saveTodo({ title: 'Diska', note: '', categoryId: cat, priority: 1, dueDay: null, dueTime: null }, undefined, db);
@@ -177,5 +192,14 @@ describe('to-do data', () => {
     } finally {
       await other.delete();
     }
+  });
+});
+
+describe('to-do reminder texts', () => {
+  it('says when it is', () => {
+    expect(todoBody('14:00', 0)).toBe('Kl. 14:00.');
+    expect(todoBody('14:00', 15)).toBe('Om 15 min, kl. 14:00.');
+    expect(todoBody('14:00', 60)).toBe('Om 1 tim, kl. 14:00.');
+    expect(todoBody('14:00', 1440)).toBe('I morgon kl. 14:00.');
   });
 });

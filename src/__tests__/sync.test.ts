@@ -205,6 +205,9 @@ describe('sync engine', () => {
     const sub = await saveTodo({ title: 'Fika', note: '', categoryId: null, priority: 0, dueDay: null, dueTime: null, subtasks: [{ title: 'Kanelbullar' }] }, undefined, a);
     await run(a, sa);
     expect(server.rows('habit_todos').find((r) => r.title === 'Kanelbullar')).toMatchObject({ parent_id: sub });
+    const rem = await saveTodo({ title: 'Möte', note: '', categoryId: null, priority: 0, dueDay: '2026-12-30', dueTime: '10:00', remindBefore: 60 }, undefined, a);
+    await run(a, sa);
+    expect(server.rows('habit_todos').find((r) => r.id === rem)).toMatchObject({ remind_before: 60, remind_tz: expect.any(String) });
 
     const a2 = device(); // A's second phone
     await run(a2, await signIn(a2, server, 'userA'));

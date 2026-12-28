@@ -6,7 +6,7 @@ import { parseDay } from '../lib/routines';
 import { doneTodos, filterByCategory, groupTodos, isLate, subtasksByParent, TODO_SORTS } from '../lib/todos';
 import { clearDone, restoreTodos, setTodoDone, undoDone, useTodoSort } from '../data/todos';
 import { showToast } from '../lib/toast';
-import { CheckIcon, ChevronDownIcon, ClockIcon, PlusIcon } from './Icons';
+import { BellIcon, CheckIcon, ChevronDownIcon, ClockIcon, PlusIcon } from './Icons';
 
 interface Props {
   todos: Todo[];
@@ -80,7 +80,12 @@ export function TodoView(p: Props) {
                 <span className="row-sub">
                   {children.length > 0 && <span className="todo-count">{sv.todo.subCount(doneKids, children.length)}</span>}
                   {children.length > 0 && (due || category) && <span aria-hidden="true">·</span>}
-                  {due && <span className={'row-time' + (lateNow ? ' late' : '')}>{t.due_time && <ClockIcon />}{due}</span>}
+                  {due && (
+                    <span className={'row-time' + (lateNow ? ' late' : '')}>
+                      {t.due_time && (t.remind_before != null ? <span className="todo-bell" role="img" aria-label={sv.todo.remindAria}><BellIcon /></span> : <ClockIcon />)}
+                      {due}
+                    </span>
+                  )}
                   {due && category && <span aria-hidden="true">·</span>}
                   {category && <span className="todo-cat">{category}</span>}
                   {t.note && <span className="todo-note">{t.note}</span>}

@@ -49,7 +49,7 @@ export const TABLES: { local: LocalTable; remote: RemoteTable; columns: string[]
   },
   {
     local: 'todos', remote: 'habit_todos',
-    columns: ['id', 'household_id', 'title', 'note', 'category_id', 'priority', 'due_day', 'due_time', 'done_at', 'created_at', 'parent_id', 'updated_at', 'deleted_at'],
+    columns: ['id', 'household_id', 'title', 'note', 'category_id', 'priority', 'due_day', 'due_time', 'done_at', 'created_at', 'parent_id', 'remind_before', 'remind_tz', 'updated_at', 'deleted_at'],
     timestamps: ['done_at', 'created_at', 'updated_at', 'deleted_at'],
   },
 ];

@@ -68,3 +68,7 @@ export const SharedIcon = ({ size = 15 }: { size?: number }) => (
 export const TodoIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth="2" {...base}><path d="M10 6h10M10 12h10M10 18h10" /><path d="M3.5 6l1.5 1.5L7.5 4.5M3.5 12l1.5 1.5 2.5-3" /><circle cx="5.25" cy="18" r="1.5" /></svg>
 );
+
+export const BellIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth="2.2" {...base}><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
+);
