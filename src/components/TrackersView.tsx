@@ -39,7 +39,7 @@ export function TrackersView(p: Props) {
   const list = p.openId ? p.trackers.filter((t) => t.id === p.openId) : p.trackers;
   const [collapsed, toggle] = useCollapsedTrackers();
   return (
-    <div className="stack">
+    <div className={'stack' + (p.openId ? '' : ' tracker-grid')}>
       {list.map((t) => {
         const data = buildTrackerData(t, p.variables, p.entries, p.dark);
         if (!p.openId && data.vars.length > FULL_CARD_MAX) {

@@ -82,6 +82,7 @@ export function OverviewScreen(p: Props) {
             </div>
           </div>
 
+          <div className="ov-cards">
           {stats.map((s) => {
             const r = s.routine;
             const meta: string[] = [scheduleLabel(r.days)];
@@ -120,6 +121,7 @@ export function OverviewScreen(p: Props) {
               </div>
             );
           })}
+          </div>
 
           <div className="ov-legend" aria-hidden="true">
             <span><Dot state="done" size={10} radius={3} />{sv.overview.legendDone}</span>
@@ -134,6 +136,7 @@ export function OverviewScreen(p: Props) {
         <section className="section">
           <h2 className="h2">{sv.overview.trackers}</h2>
           <ModePicker mode={mode} onMode={setMode} />
+          <div className="ov-cards">
           {p.trackers.map((t) => {
             const vars = p.variables.filter((v) => v.tracker_id === t.id);
             const active = vars.filter((v) => !v.archived);
@@ -279,6 +282,7 @@ export function OverviewScreen(p: Props) {
               </div>
             );
           })}
+          </div>
         </section>
       )}
       {detailRoutine && (

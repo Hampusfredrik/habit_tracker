@@ -189,10 +189,11 @@ export function Dashboard(p: Props) {
 }
 
 /** Routines checked off per day, the last two weeks: one bar a day, hover or focus for the figures. */
-function ProgressChart({ days, today }: { days: DayProgress[]; today: Date }) {
+export function ProgressChart({ days, today, narrow = false }: { days: DayProgress[]; today: Date; narrow?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 560;
-  const H = 180;
+  // Drawn at about the size it is shown, so the text keeps its size.
+  const W = narrow ? 336 : 560;
+  const H = narrow ? 170 : 180;
   const top = 12;
   const bottom = 26;
   const left = 34;

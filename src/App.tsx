@@ -16,6 +16,7 @@ import { RoutinesView } from './components/RoutinesView';
 import { RoutineSheet } from './components/RoutineSheet';
 import { defaultTab, hashForTab, tabFromHash, type Tab } from './lib/nav';
 import { Dashboard } from './components/Dashboard';
+import { RoutinesSide } from './components/RoutinesSide';
 import { loadThemePref, resolveDark, saveThemePref, type ThemePref } from './lib/theme';
 import { hideToast, showToast, useToast } from './lib/toast';
 import { DayHeader } from './components/DayHeader';
@@ -196,7 +197,8 @@ export default function App() {
             onGo={changeTab} />
         )}
         {tab === 'rutiner' && (
-          <>
+          <div className="split">
+            <div className="split-main">
             <DayHeader
               section={sv.tabs.routines}
               today={today}
@@ -210,7 +212,11 @@ export default function App() {
             {routines && doneSlots && routineCount > 0 && (
               <RoutinesView routines={routines} done={doneSlots} selected={selected} today={today} onEdit={(r) => setSheet({ kind: 'routine', item: r })} />
             )}
-          </>
+            </div>
+            {routines && doneSlots && routineCount > 0 && (
+              <RoutinesSide routines={routines} done={doneSlots} today={today} onEdit={(r) => setSheet({ kind: 'routine', item: r })} />
+            )}
+          </div>
         )}
         {tab === 'trackers' && (
           <>

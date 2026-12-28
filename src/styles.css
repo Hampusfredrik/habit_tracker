@@ -534,6 +534,19 @@ button{cursor:pointer}
 .dash-tracker-name{flex:none;font-size:15px;font-weight:600;color:var(--ink)}
 .dash-tracker-vals{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 
+/* Phone: the side panel is left out, the board is one list after another. */
+.split-side{display:none}
+.split,.split-main{display:flex;flex-direction:column;gap:20px}
+.todo-board{display:flex;flex-direction:column;gap:20px}
+.ov-cards{display:flex;flex-direction:column;gap:inherit}
+.side-streaks{list-style:none;margin:0;padding:0}
+.side-streaks li{border-bottom:1px solid var(--line)}
+.side-streaks li:last-child{border-bottom:none}
+.side-streak{width:100%;border:none;background:none;display:flex;align-items:baseline;gap:10px;padding:10px 0;text-align:left}
+.side-streak-name{flex:1;min-width:0;font-size:15px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-streak-now{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.side-streak-best{width:64px;text-align:right;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+
 /* ---------- Computer: sidebar, wider pages, dialogs in the middle ---------- */
 @media (min-width:1024px){
   .app{max-width:none;display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -552,8 +565,26 @@ button{cursor:pointer}
   .empty,.note,.card.all-done,.hint.center,.todo-alldone{text-align:left;align-items:flex-start}
   .empty{padding:24px 20px}
   .ov-legend{justify-content:flex-start}
-  .screen > *{width:100%;max-width:760px}
-  .screen.wide > *{max-width:1320px}
+  .screen > *{width:100%;max-width:1320px}
+  .screen > .seg{max-width:480px}
+  /* Rutiner: the list, and figures beside it */
+  .split{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
+  .split-main{display:flex;flex-direction:column;gap:20px;min-width:0}
+  .split-side{display:flex;flex-direction:column;gap:16px;position:sticky;top:0}
+  /* Att göra: the lists as columns */
+  .todo-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
+  .todo-board.single{display:flex}
+  .todo-board > .todo-list{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px 14px}
+  .todo-board > .todo-list .card{background:var(--bg)}
+  .todo-board .todo-list.sub{margin-left:6px}
+  .todo-board > .todo-list.drop-before{box-shadow:-4px 0 0 0 var(--accent)}
+  .todo-board > .todo-list.drop-after{box-shadow:4px 0 0 0 var(--accent)}
+  .todo-board > .todo-newlist,.todo-board > .todo-newcat{align-self:start}
+  /* Trackers and Översikt: cards side by side */
+  .tracker-grid,.ov-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:16px;align-items:start}
+  /* Inställningar: two columns of sections */
+  .settings-cols{columns:2 420px;column-gap:28px}
+  .settings-cols > .section{break-inside:avoid;margin-bottom:28px}
   .dash-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
   .dash-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"routines agenda" "chart trackers";align-items:start}
   .dash-routines{grid-area:routines}
@@ -581,3 +612,4 @@ body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none
 .todo-list.drop-into{background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:0 0 0 2px var(--accent)}
 .todo-list.drop-before{box-shadow:0 -3px 0 0 var(--accent)}
 .todo-list.drop-after{box-shadow:0 3px 0 0 var(--accent)}
+

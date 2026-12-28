@@ -16,7 +16,7 @@ export interface DragOptions {
   /** How long a finger must hold still before the drag starts, in ms (0: at once). */
   hold: number;
   /** The element that would take the drop at this point, and how; null if none. */
-  target: (under: Element | null, y: number) => { el: HTMLElement; mark: DropMark } | null;
+  target: (under: Element | null, x: number, y: number) => { el: HTMLElement; mark: DropMark } | null;
   drop: (el: HTMLElement, mark: DropMark) => void;
   /** The element that scrolls (for scrolling by itself near its edges). */
   scroller?: HTMLElement | null;
@@ -53,7 +53,7 @@ export function startDrag(e: ReactPointerEvent, o: DragOptions): void {
   const place = () => {
     if (!ghost) return;
     ghost.style.transform = `translate(${x + 14}px, ${y - 22}px)`;
-    const found = o.target(document.elementFromPoint(x, y), y);
+    const found = o.target(document.elementFromPoint(x, y), x, y);
     if (found?.el !== current?.el || found?.mark !== current?.mark) {
       unmark();
       if (found) found.el.classList.add(found.mark);
@@ -150,8 +150,9 @@ export function startDrag(e: ReactPointerEvent, o: DragOptions): void {
   }
 }
 
-/** Before or after an element, by which half of it the point is in. */
-export function beforeOrAfter(el: Element, y: number): 'drop-before' | 'drop-after' {
+/** Before or after an element, by which half of it the point is in (left/right half when side by side). */
+export function beforeOrAfter(el: Element, x: number, y: number, sideways = false): 'drop-before' | 'drop-after' {
   const r = el.getBoundingClientRect();
+  if (sideways) return x < r.left + r.width / 2 ? 'drop-before' : 'drop-after';
   return y < r.top + r.height / 2 ? 'drop-before' : 'drop-after';
 }

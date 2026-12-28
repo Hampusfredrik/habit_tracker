@@ -476,6 +476,11 @@ export const sv = {
     routineNote: 'Bara planerade dagar räknas, från den dag rutinen skapades. Dagens dag räknas inte som missad förrän den är slut. Bästa svit gäller hela tiden, inte bara perioden.',
     definitions: 'Median: mittenvärdet. Standardavvikelse: hur mycket värdena brukar skilja sig från medelvärdet (stickprovsstandardavvikelse).',
   },
+  side: {
+    aria: 'Rutinerna i siffror',
+    streaks: 'Sviter',
+    best: (n: number) => `bäst ${n}`,
+  },
   dash: {
     greeting: { morning: 'God morgon', day: 'Hej', evening: 'God kväll' },
     addRoutine: 'Rutin',

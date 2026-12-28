@@ -92,6 +92,7 @@ export function SettingsScreen({ theme, onTheme, persisted }: Props) {
   return (
     <>
       <h1 className="h1">{sv.tabs.settings}</h1>
+      <div className="settings-cols">
 
       <section className="section">
         <h2 className="h2">{sv.settings.sync}</h2>
@@ -151,6 +152,7 @@ export function SettingsScreen({ theme, onTheme, persisted }: Props) {
         <h2 className="h2">{sv.settings.feedback}</h2>
         <FeedbackSection />
       </section>
+      </div>
     </>
   );
 }

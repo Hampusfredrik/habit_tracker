@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { beforeOrAfter, startDrag } from '../lib/drag';
+import { isWide } from '../lib/nav';
 import type { Todo, TodoCategory } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatShortDate, formatWeekday, addDays } from '../lib/dates';
@@ -97,9 +98,11 @@ export function TodoView(p: Props) {
     const source = e.currentTarget.closest<HTMLElement>('.todo-list');
     startDrag(e, {
       label: c.name, hold: 0, source, scroller: source?.closest<HTMLElement>('.screen'),
-      target: (under, y) => {
+      target: (under, x, y) => {
         const el = under?.closest<HTMLElement>(`[data-cat-level="${levelOf(c)}"]`);
-        return el && el.dataset.catId !== c.id ? { el, mark: beforeOrAfter(el, y) } : null;
+        // On a computer the lists stand side by side as columns.
+        const sideways = !!el?.parentElement?.classList.contains('todo-board') && isWide();
+        return el && el.dataset.catId !== c.id ? { el, mark: beforeOrAfter(el, x, y, sideways) } : null;
       },
       drop: (el, mark) => placeCategory(c, el.dataset.catId!, mark === 'drop-before' ? 'drop-before' : 'drop-after'),
     });
@@ -253,8 +256,10 @@ export function TodoView(p: Props) {
           </div>
 
           {openCount === 0 && done.length > 0 && <p className="hint todo-alldone">{sv.todo.allDone}</p>}
-          {lists.map((g) => (headed ? listBlock(g, false) : <div key={g.key} className="stack-tight">{g.items.map((t) => row(t))}</div>))}
-          <NewCategory />
+          <div className={'todo-board' + (headed ? '' : ' single')}>
+            {lists.map((g) => (headed ? listBlock(g, false) : <div key={g.key} className="stack-tight">{g.items.map((t) => row(t))}</div>))}
+            <NewCategory />
+          </div>
 
           {done.length > 0 && (
             <div className="section">
