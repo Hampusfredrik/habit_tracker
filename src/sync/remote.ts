@@ -3,7 +3,7 @@
 
 import type { Contact } from './contacts';
 
-export type RemoteTable = 'habit_routines' | 'habit_routine_checks' | 'habit_trackers' | 'habit_variables' | 'habit_entries';
+export type RemoteTable = 'habit_routines' | 'habit_routine_checks' | 'habit_trackers' | 'habit_variables' | 'habit_entries' | 'habit_todo_categories' | 'habit_todos';
 export type Row = Record<string, unknown> & { id: string };
 
 /** Where a pull left off: the last row's server time and id (rows are ordered by both). */

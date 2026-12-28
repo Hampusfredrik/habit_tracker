@@ -70,7 +70,7 @@ button{cursor:pointer}
 
 /* Tab bar */
 .tabbar{
-  flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
   background:var(--nav);border-top:1px solid var(--line);
   padding:6px calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 12px);
 }
@@ -425,3 +425,27 @@ button{cursor:pointer}
 .archived-row{display:flex;align-items:center;gap:8px;border:1px dashed var(--line2);border-radius:14px;padding:0 8px 0 0}
 .archived-open{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:6px 8px 6px 16px;background:none;border:none;color:inherit;text-align:left;font-size:15px}
 .hint.center{text-align:center}
+/* Att göra */
+.seg.four{grid-template-columns:repeat(4,minmax(0,1fr));border-radius:10px;padding:3px}
+.seg.four button{font-size:13px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 2px}
+.todo-tools{display:flex;flex-direction:column;gap:8px}
+.todo-filter{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.todo-filter .chip{height:36px;padding:0 12px;font-size:14px}
+.todo-manage{min-height:36px;padding:0 4px;font-size:14px}
+.todo-alldone{text-align:center;padding:8px 0}
+.box.round{border-radius:50%;width:28px;height:28px}
+.todo-row .row-open{min-height:60px;padding:10px 8px 10px 0}
+.todo-row .check-btn{min-height:60px}
+.todo-title{font-size:16px}
+.row-time.late{color:var(--danger)}
+.h2.late{color:var(--danger)}
+.h2 .count-badge.inline{display:inline-flex;margin-left:8px;vertical-align:middle;text-transform:none}
+.todo-cat{font-weight:600;color:var(--ink2)}
+.todo-note{flex-basis:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prio{flex:none;font-weight:800;font-size:15px;letter-spacing:-1px;color:var(--ink2)}
+.prio.p3{color:var(--danger)}
+.prio.p2{color:var(--accent)}
+.todo-date,.todo-time{width:auto;flex:none;max-width:180px}
+.todo-newcat{display:flex;gap:8px;align-items:center;margin-top:8px}
+.todo-newcat .input{flex:1;min-width:0}
+.todo-notefield{min-height:80px}

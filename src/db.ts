@@ -90,6 +90,29 @@ export interface Meta {
   value: unknown;
 }
 
+/** A to-do list category (Att göra). */
+export interface TodoCategory extends SyncFields {
+  id: string;
+  name: string;
+  sort: number;
+}
+
+/** 0 none, 1 low, 2 medium, 3 high. */
+export type Priority = 0 | 1 | 2 | 3;
+
+/** Something to do: with a day (and maybe a time), or in general. */
+export interface Todo extends SyncFields {
+  id: string;
+  title: string;
+  note: string | null;
+  category_id: string | null;
+  priority: Priority;
+  due_day: string | null; // YYYY-MM-DD
+  due_time: string | null; // HH:MM, only with due_day
+  done_at: string | null; // ISO, when it was ticked off
+  created_at: string; // ISO
+}
+
 export class HabitDB extends Dexie {
   routines!: EntityTable<Routine, 'id'>;
   routineChecks!: EntityTable<RoutineCheck, 'id'>;
@@ -97,6 +120,8 @@ export class HabitDB extends Dexie {
   variables!: EntityTable<Variable, 'id'>;
   entries!: EntityTable<Entry, 'id'>;
   meta!: EntityTable<Meta, 'key'>;
+  todoCategories!: EntityTable<TodoCategory, 'id'>;
+  todos!: EntityTable<Todo, 'id'>;
 
   constructor(name = 'habit-tracker') {
     super(name);
@@ -113,6 +138,11 @@ export class HabitDB extends Dexie {
     // routine + day + slot is no longer unique.
     this.version(2).stores({
       routineChecks: 'id, routine_id, day, [routine_id+day+slot], dirty',
+    });
+    // Att göra: to-dos and their categories.
+    this.version(3).stores({
+      todoCategories: 'id, sort, dirty',
+      todos: 'id, category_id, dirty',
     });
   }
 }

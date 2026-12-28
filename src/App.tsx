@@ -27,6 +27,11 @@ import { TabBar } from './components/TabBar';
 import { startSync } from './sync/controller';
 import { isSharedIn, useAccount } from './data/account';
 import { SharedInSheet } from './components/SharedInSheet';
+import { TodoView } from './components/TodoView';
+import { TodoSheet } from './components/TodoSheet';
+import { TodoCategoriesSheet } from './components/TodoCategoriesSheet';
+import { useTodoCategories, useTodos } from './data/todos';
+import type { Todo } from './db';
 
 function useSystemDark(): boolean {
   const q = '(prefers-color-scheme: dark)';
@@ -82,6 +87,11 @@ export default function App() {
   const anyTimer = Object.keys(timers).length > 0;
   // Tick every second while a timer runs (elapsed time), otherwise every 30 s ("2 min sedan").
   const now = useNow(anyTimer ? 1000 : 30_000);
+  // Att göra: the list, its categories, and the sheets for one item and for the categories.
+  const todos = useTodos();
+  const todoCategories = useTodoCategories();
+  const [todoSheet, setTodoSheet] = useState<{ todo: Todo | null } | null>(null);
+  const [categorySheet, setCategorySheet] = useState(false);
   // Tracker shown on its own screen (trackers with more than 3 variables).
   const [openTracker, setOpenTracker] = useState<string | null>(null);
   // Add/edit sheet. item null = new.
@@ -218,6 +228,13 @@ export default function App() {
             {!openTrackerObj && <ArchivedTrackers trackers={archivedTrackers} onEdit={(t) => setSheet({ kind: 'tracker', item: t })} />}
           </>
         )}
+        {tab === 'attgora' && todos && todoCategories && (
+          <>
+            <TodoView todos={todos} categories={todoCategories} now={new Date(now)}
+              onAdd={() => setTodoSheet({ todo: null })} onEdit={(t) => setTodoSheet({ todo: t })} onManage={() => setCategorySheet(true)} />
+            {todos.length === 0 && <EmptyState title={sv.todo.emptyTitle} body={sv.todo.emptyBody} />}
+          </>
+        )}
         {tab === 'oversikt' && (
           <>
             {routines && trackers && routineCount + trackerCount === 0 && (
@@ -244,6 +261,11 @@ export default function App() {
         {tab === 'installningar' && <SettingsScreen theme={theme} onTheme={chooseTheme} persisted={persisted} />}
       </main>
       <TabBar current={tab} onChange={changeTab} />
+      {todoSheet && todoCategories && (
+        <TodoSheet key={'d' + (todoSheet.todo?.id ?? 'new')} todo={todoSheet.todo} categories={todoCategories} today={today}
+          onClose={() => setTodoSheet(null)} />
+      )}
+      {categorySheet && todoCategories && <TodoCategoriesSheet categories={todoCategories} onClose={() => setCategorySheet(false)} />}
       {sheet?.item && sharedIn && (
         <SharedInSheet key={'s' + sheet.item.id} kind={sheet.kind} item={sheet.item} onClose={() => setSheet(null)} />
       )}

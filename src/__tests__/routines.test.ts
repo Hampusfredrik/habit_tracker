@@ -259,14 +259,17 @@ describe('start date', () => {
     const { db } = await import('../db');
     const { routineStart } = await import('../lib/overview');
     const { dayKey } = await import('../lib/dates');
-    const today = new Date(2026, 11, 21);
-    const id = await saveRoutine({ name: 'Löpning', days: [6], target: 1, times: null, paused: false, startsOn: '2026-12-27' }, today);
+    // Relative to the real date: created_at is stamped with the clock.
+    const { addDays } = await import('../lib/dates');
+    const today = new Date();
+    const start = dayKey(addDays(today, 6));
+    const id = await saveRoutine({ name: 'Löpning', days: [6], target: 1, times: null, paused: false, startsOn: start }, today);
     const r = (await db.routines.get(id))!;
-    expect(dayKey(routineStart(r, new Set())!)).toBe('2026-12-27');
+    expect(dayKey(routineStart(r, new Set())!)).toBe(start);
     // Editing without the field keeps the start.
     await saveRoutine({ name: 'Löpning', days: [5, 6], target: 1, times: null, paused: true }, today, id);
     const r2 = (await db.routines.get(id))!;
-    expect(r2.pauses).toContainEqual({ from: '0001-01-01', to: '2026-12-26' });
+    expect(r2.pauses).toContainEqual({ from: '0001-01-01', to: dayKey(addDays(today, 5)) });
     expect(r2.pauses.some((p) => p.to === null)).toBe(true);
   });
 });

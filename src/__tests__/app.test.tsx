@@ -39,7 +39,7 @@ describe('App shell', () => {
     await flush();
 
     const tabs = Array.from(el.querySelectorAll<HTMLButtonElement>('nav button'));
-    expect(tabs.map((b) => b.textContent)).toEqual([sv.tabs.routines, sv.tabs.trackers, sv.tabs.overview, sv.tabs.settings]);
+    expect(tabs.map((b) => b.textContent)).toEqual([sv.tabs.routines, sv.tabs.trackers, sv.tabs.todo, sv.tabs.overview, sv.tabs.settings]);
 
     await waitForText(el, sv.empty.routinesTitle);
     expect(el.textContent).toContain(sv.header.today);
@@ -51,9 +51,14 @@ describe('App shell', () => {
 
     await act(async () => tabs[2].click());
     await flush();
-    await waitForText(el, sv.empty.overviewTitle);
+    await waitForText(el, sv.todo.emptyTitle);
+    expect(location.hash).toBe('#/attgora');
 
     await act(async () => tabs[3].click());
+    await flush();
+    await waitForText(el, sv.empty.overviewTitle);
+
+    await act(async () => tabs[4].click());
     await flush();
     await waitForText(el, sv.settings.syncOff);
 

@@ -10,7 +10,7 @@ import type { HabitDB } from '../db';
 import { loadAccount, saveAccount } from '../data/account';
 import type { Access, Cursor, Person, Remote, RemoteTable, Row, SharedIn } from './remote';
 
-type LocalTable = 'routines' | 'routineChecks' | 'trackers' | 'variables' | 'entries';
+type LocalTable = 'routines' | 'routineChecks' | 'trackers' | 'variables' | 'entries' | 'todoCategories' | 'todos';
 
 /** Tables someone an item is shared with may write to. Routines, trackers and variables are the owner's. */
 const SHARED_WRITABLE: ReadonlySet<LocalTable> = new Set(['routineChecks', 'entries']);
@@ -41,6 +41,16 @@ export const TABLES: { local: LocalTable; remote: RemoteTable; columns: string[]
     local: 'entries', remote: 'habit_entries',
     columns: ['id', 'household_id', 'tracker_id', 'at', 'note', 'created_by', 'vals', 'updated_at', 'deleted_at'],
     timestamps: ['at', 'updated_at', 'deleted_at'],
+  },
+  {
+    local: 'todoCategories', remote: 'habit_todo_categories',
+    columns: ['id', 'household_id', 'name', 'sort', 'updated_at', 'deleted_at'],
+    timestamps: ['updated_at', 'deleted_at'],
+  },
+  {
+    local: 'todos', remote: 'habit_todos',
+    columns: ['id', 'household_id', 'title', 'note', 'category_id', 'priority', 'due_day', 'due_time', 'done_at', 'created_at', 'updated_at', 'deleted_at'],
+    timestamps: ['done_at', 'created_at', 'updated_at', 'deleted_at'],
   },
 ];
 
@@ -102,6 +112,8 @@ export function fromRemote(table: (typeof TABLES)[number], row: Row): Record<str
   for (const c of table.columns) out[c] = row[c] ?? null;
   for (const c of table.timestamps) out[c] = normTime(out[c]);
   if (table.local === 'routineChecks') out.day = String(out.day).slice(0, 10);
+  if (table.local === 'todos' && out.due_day !== null) out.due_day = String(out.due_day).slice(0, 10);
+  if (table.local === 'todos' && out.priority === null) out.priority = 0;
   if (table.local === 'routines' && out.created_at === null) delete out.created_at;
   if (table.local === 'routineChecks' && out.user_id === null) delete out.user_id;
   out.dirty = 0;
@@ -154,7 +166,9 @@ async function leaveAccount(d: HabitDB): Promise<void> {
 async function claimLocalRows(d: HabitDB, state: SyncState): Promise<void> {
   const own = state.householdId;
   const parentHousehold = async (table: 'routines' | 'trackers', id: string) => (await d.table(table).get(id))?.household_id ?? own;
-  await d.transaction('rw', [d.routines, d.trackers, d.variables, d.routineChecks, d.entries], async () => {
+  await d.transaction('rw', [d.routines, d.trackers, d.variables, d.routineChecks, d.entries, d.todoCategories, d.todos], async () => {
+    await d.todoCategories.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
+    await d.todos.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
     await d.routines.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
     await d.trackers.filter((r) => r.household_id === null).modify({ household_id: own, dirty: 1 });
     for (const v of await d.variables.filter((r) => r.household_id === null).toArray()) {

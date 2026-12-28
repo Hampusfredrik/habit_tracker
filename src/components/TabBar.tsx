@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { sv } from '../i18n/sv';
 import type { Tab } from '../lib/nav';
-import { OverviewIcon, RoutinesIcon, SettingsIcon, TrackersIcon } from './Icons';
+import { OverviewIcon, RoutinesIcon, SettingsIcon, TodoIcon, TrackersIcon } from './Icons';
 
 const ITEMS: { tab: Tab; label: string; icon: ReactNode }[] = [
   { tab: 'rutiner', label: sv.tabs.routines, icon: <RoutinesIcon /> },
   { tab: 'trackers', label: sv.tabs.trackers, icon: <TrackersIcon /> },
+  { tab: 'attgora', label: sv.tabs.todo, icon: <TodoIcon /> },
   { tab: 'oversikt', label: sv.tabs.overview, icon: <OverviewIcon /> },
   { tab: 'installningar', label: sv.tabs.settings, icon: <SettingsIcon /> },
 ];

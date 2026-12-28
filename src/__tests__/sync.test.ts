@@ -3,6 +3,7 @@ import { HabitDB } from '../db';
 import { checkId, deleteRoutine, loadDoneSlots, loadOthersDone, saveRoutine, setSlot } from '../data/routines';
 import { addEntry, saveTracker, updateEntry } from '../data/trackers';
 import { isSharedIn, loadAccount } from '../data/account';
+import { addCategory, saveTodo, setTodoDone } from '../data/todos';
 import { dirtyCount, ensureHousehold, isNews, loadState, PULL_PAGE, syncOnce, TABLES, type SyncState } from '../sync/engine';
 import type { Cursor, Remote, RemoteTable, Row, ShareKind } from '../sync/remote';
 import { syncConfig } from '../sync/config';
@@ -192,6 +193,31 @@ async function sharedRoutineSetup(mode: 'shared' | 'each') {
 const doneOn = async (d: HabitDB, rid: string, day: string) => (await loadDoneSlots(d)).get(rid)?.has(`${day}|0`) ?? false;
 
 describe('sync engine', () => {
+  it('syncs to-dos and categories between the same account\'s phones, and not to others', async () => {
+    const server = new FakeServer();
+    const a = device();
+    const cat = await addCategory('Hemma', a);
+    const tid = await saveTodo({ title: 'Ringa tandläkaren', note: '', categoryId: cat, priority: 3, dueDay: '2026-12-30', dueTime: '09:30' }, undefined, a);
+    const sa = await signIn(a, server, 'userA');
+    await run(a, sa);
+    expect(server.rows('habit_todos')[0]).toMatchObject({ title: 'Ringa tandläkaren', category_id: cat, priority: 3, due_day: '2026-12-30', due_time: '09:30', household_id: sa.state.householdId });
+    expect(server.rows('habit_todo_categories')[0]).toMatchObject({ name: 'Hemma' });
+
+    const a2 = device(); // A's second phone
+    await run(a2, await signIn(a2, server, 'userA'));
+    expect(await a2.todos.get(tid)).toMatchObject({ title: 'Ringa tandläkaren', priority: 3, due_time: '09:30' });
+    await wait();
+    await setTodoDone(tid, true, a2);
+    await run(a2, { remote: server.remoteFor('userA'), state: (await loadState(a2))! });
+    await run(a, sa);
+    expect((await a.todos.get(tid))?.done_at).toBeTruthy();
+
+    const b = device(); // someone else
+    await run(b, await signIn(b, server, 'userB'));
+    expect(await b.todos.count()).toBe(0);
+    expect(await b.todoCategories.count()).toBe(0);
+  });
+
   it('first sign-in makes a household and uploads what is already on the phone', async () => {
     const server = new FakeServer();
     const a = device();

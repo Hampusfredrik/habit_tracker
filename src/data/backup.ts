@@ -3,7 +3,7 @@
 // back exactly the same data (and later syncs correctly).
 
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Entry, type HabitDB, type Meta, type Routine, type RoutineCheck, type Tracker, type Variable } from '../db';
+import { db, type Entry, type HabitDB, type Meta, type Routine, type RoutineCheck, type Todo, type TodoCategory, type Tracker, type Variable } from '../db';
 import { dayKey } from '../lib/dates';
 import { ACCOUNT_KEY } from './account';
 
@@ -27,13 +27,16 @@ export interface Backup {
     variables: Variable[];
     entries: Entry[];
     meta: Meta[];
+    /** Att göra; missing in backups made before it existed. */
+    todoCategories?: TodoCategory[];
+    todos?: Todo[];
   };
 }
 
 const TABLES = ['routines', 'routineChecks', 'trackers', 'variables', 'entries', 'meta'] as const;
 
 export async function makeBackup(d: HabitDB = db, now = new Date()): Promise<Backup> {
-  return d.transaction('r', [d.routines, d.routineChecks, d.trackers, d.variables, d.entries, d.meta], async () => ({
+  return d.transaction('r', [d.routines, d.routineChecks, d.trackers, d.variables, d.entries, d.meta, d.todoCategories, d.todos], async () => ({
     app: BACKUP_APP,
     version: BACKUP_VERSION,
     savedAt: now.toISOString(),
@@ -44,6 +47,8 @@ export async function makeBackup(d: HabitDB = db, now = new Date()): Promise<Bac
       variables: await d.variables.toArray(),
       entries: await d.entries.toArray(),
       meta: (await d.meta.toArray()).filter((m) => !LOCAL_ONLY.has(m.key)),
+      todoCategories: await d.todoCategories.toArray(),
+      todos: await d.todos.toArray(),
     },
   }));
 }
@@ -77,6 +82,13 @@ export function parseBackup(text: string): ParseResult {
       return { ok: false, reason: 'invalid' };
     }
   }
+  for (const name of ['todoCategories', 'todos']) {
+    const rows = t[name];
+    if (rows === undefined) continue;
+    if (!Array.isArray(rows) || !rows.every((r) => r && typeof r === 'object' && typeof (r as Record<string, unknown>).id === 'string')) {
+      return { ok: false, reason: 'invalid' };
+    }
+  }
   return { ok: true, backup: b as Backup };
 }
 
@@ -90,16 +102,18 @@ export function backupCounts(b: Backup): { routines: number; trackers: number } 
 
 /** Replace everything on this device with the backup, in one transaction. */
 export async function restoreBackup(b: Backup, d: HabitDB = db): Promise<void> {
-  await d.transaction('rw', [d.routines, d.routineChecks, d.trackers, d.variables, d.entries, d.meta], async () => {
+  await d.transaction('rw', [d.routines, d.routineChecks, d.trackers, d.variables, d.entries, d.meta, d.todoCategories, d.todos], async () => {
     const lastBackup = await d.meta.get(LAST_BACKUP_KEY);
     const syncState = await d.meta.get(SYNC_KEY);
     const account = await d.meta.get(ACCOUNT_KEY);
-    await Promise.all([d.routines.clear(), d.routineChecks.clear(), d.trackers.clear(), d.variables.clear(), d.entries.clear(), d.meta.clear()]);
+    await Promise.all([d.routines.clear(), d.routineChecks.clear(), d.trackers.clear(), d.variables.clear(), d.entries.clear(), d.meta.clear(), d.todoCategories.clear(), d.todos.clear()]);
     await d.routines.bulkAdd(b.tables.routines);
     await d.routineChecks.bulkAdd(b.tables.routineChecks);
     await d.trackers.bulkAdd(b.tables.trackers);
     await d.variables.bulkAdd(b.tables.variables);
     await d.entries.bulkAdd(b.tables.entries);
+    await d.todoCategories.bulkAdd(b.tables.todoCategories ?? []);
+    await d.todos.bulkAdd(b.tables.todos ?? []);
     await d.meta.bulkAdd(b.tables.meta.filter((m) => !LOCAL_ONLY.has(m.key)));
     if (lastBackup) await d.meta.put(lastBackup);
     if (account) await d.meta.put(account);
@@ -107,7 +121,7 @@ export async function restoreBackup(b: Backup, d: HabitDB = db): Promise<void> {
     // Restored rows are marked for upload; newer server copies still win.
     if (syncState) {
       await d.meta.put({ key: SYNC_KEY, value: { ...(syncState.value as object), cursors: {} } });
-      for (const name of ['routines', 'routineChecks', 'trackers', 'variables', 'entries']) await d.table(name).toCollection().modify({ dirty: 1 });
+      for (const name of ['routines', 'routineChecks', 'trackers', 'variables', 'entries', 'todoCategories', 'todos']) await d.table(name).toCollection().modify({ dirty: 1 });
     }
   });
 }

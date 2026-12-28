@@ -1,0 +1,178 @@
+import { useEffect, useId, useState } from 'react';
+import type { Priority, Todo, TodoCategory } from '../db';
+import { sv } from '../i18n/sv';
+import { dayKey } from '../lib/dates';
+import { addCategory, CATEGORY_MAX, deleteTodo, NOTE_MAX, restoreTodo, saveTodo, TITLE_MAX } from '../data/todos';
+import { showToast } from '../lib/toast';
+import { SmallPlusIcon } from './Icons';
+import { Switch } from './RoutineSheet';
+
+interface Props {
+  todo: Todo | null;
+  categories: TodoCategory[];
+  today: Date;
+  /** For a new to-do: the category the list is filtered to. */
+  initialCategory?: string | null;
+  onClose: () => void;
+}
+
+const PRIORITIES: Priority[] = [0, 1, 2, 3];
+
+export function TodoSheet({ todo, categories, today, initialCategory = null, onClose }: Props) {
+  const ids = useId();
+  const editing = !!todo;
+  const [title, setTitle] = useState(todo?.title ?? '');
+  const [note, setNote] = useState(todo?.note ?? '');
+  const [dateOn, setDateOn] = useState(!!todo?.due_day);
+  const [day, setDay] = useState(todo?.due_day ?? dayKey(today));
+  const [timeOn, setTimeOn] = useState(!!todo?.due_time);
+  const [time, setTime] = useState(todo?.due_time ?? '09:00');
+  const [categoryId, setCategoryId] = useState<string | null>(todo ? todo.category_id : initialCategory);
+  const [priority, setPriority] = useState<Priority>(todo?.priority ?? 0);
+  const [newCat, setNewCat] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const valid = title.trim().length > 0 && (!dateOn || /^\d{4}-\d{2}-\d{2}$/.test(day));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const save = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    try {
+      let cat = categoryId;
+      // A new category typed but not added yet is added on save.
+      if (newCat !== null && newCat.trim()) cat = await addCategory(newCat);
+      await saveTodo({
+        title, note, categoryId: cat, priority,
+        dueDay: dateOn ? day : null,
+        dueTime: dateOn && timeOn && /^\d{2}:\d{2}$/.test(time) ? time : null,
+      }, todo?.id);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addNewCategory = async () => {
+    if (newCat === null || !newCat.trim()) return;
+    const id = await addCategory(newCat);
+    setCategoryId(id);
+    setNewCat(null);
+  };
+
+  return (
+    <div className="sheet-wrap">
+      <div className="scrim" onClick={onClose} />
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={`${ids}-title`}>
+        <div className="grabber" aria-hidden="true" />
+        <div className="sheet-bar">
+          <button type="button" className="link-btn" onClick={onClose}>{sv.sheet.cancel}</button>
+          <button type="button" className="link-btn strong" disabled={!valid || busy} onClick={save}>{editing ? sv.sheet.save : sv.sheet.add}</button>
+        </div>
+        <div className="sheet-head">
+          <h2 id={`${ids}-title`} className="sheet-title">{editing ? sv.todo.editTodo : sv.todo.newTodo}</h2>
+        </div>
+
+        <div className="field">
+          <label htmlFor={`${ids}-what`} className="label">{sv.todo.what}</label>
+          <input id={`${ids}-what`} className="input" type="text" value={title} maxLength={TITLE_MAX} placeholder={sv.todo.whatPlaceholder}
+            autoComplete="off" enterKeyHint="done" autoFocus={!editing}
+            onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); }} />
+        </div>
+
+        <div className="group-box">
+          <div className="group-row">
+            <span className="row-labels">
+              <span id={`${ids}-date`} className="row-label">{sv.todo.dateOn}</span>
+              {!dateOn && <span className="hint">{sv.todo.dateHint}</span>}
+            </span>
+            <Switch on={dateOn} labelledBy={`${ids}-date`} onToggle={() => setDateOn((v) => !v)} />
+          </div>
+          {dateOn && (
+            <>
+              <div className="group-row">
+                <input className="input small todo-date" type="date" aria-labelledby={`${ids}-date`} value={day}
+                  onChange={(e) => setDay(e.target.value || dayKey(today))} />
+              </div>
+              <div className="group-row">
+                <span className="row-labels">
+                  <span id={`${ids}-time`} className="row-label">{sv.todo.timeOn}</span>
+                  {!timeOn && <span className="hint">{sv.todo.timeHint}</span>}
+                </span>
+                {timeOn && (
+                  <input className="input small todo-time" type="time" aria-labelledby={`${ids}-time`} value={time}
+                    onChange={(e) => setTime(e.target.value)} />
+                )}
+                <Switch on={timeOn} labelledBy={`${ids}-time`} onToggle={() => setTimeOn((v) => !v)} />
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="field">
+          <span id={`${ids}-prio`} className="label">{sv.todo.priority}</span>
+          <div className="seg four" role="group" aria-labelledby={`${ids}-prio`}>
+            {PRIORITIES.map((p) => (
+              <button key={p} type="button" aria-pressed={priority === p} onClick={() => setPriority(p)}>
+                {p > 0 && <span className={`prio p${p}`} aria-hidden="true">{'!'.repeat(p)}</span>}
+                {sv.todo.priorities[p]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="field">
+          <span id={`${ids}-cat`} className="label">{sv.todo.category}</span>
+          <div className="person-chips" role="group" aria-labelledby={`${ids}-cat`}>
+            <button type="button" className="chip" aria-pressed={categoryId === null && newCat === null} onClick={() => { setCategoryId(null); setNewCat(null); }}>
+              {sv.todo.noneCategory}
+            </button>
+            {categories.map((c) => (
+              <button key={c.id} type="button" className="chip" aria-pressed={categoryId === c.id && newCat === null}
+                onClick={() => { setCategoryId(c.id); setNewCat(null); }}>
+                {c.name}
+              </button>
+            ))}
+            {newCat === null && (
+              <button type="button" className="person-chip" onClick={() => setNewCat('')}><SmallPlusIcon />{sv.todo.newCategory}</button>
+            )}
+          </div>
+          {newCat !== null && (
+            <div className="todo-newcat">
+              <input className="input" type="text" value={newCat} maxLength={CATEGORY_MAX} placeholder={sv.todo.newCategoryPlaceholder}
+                aria-label={sv.todo.newCategory} autoFocus autoComplete="off" enterKeyHint="done"
+                onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void addNewCategory(); }} />
+              <button type="button" className="btn-primary small" disabled={!newCat.trim()} onClick={() => void addNewCategory()}>{sv.todo.addCategory}</button>
+            </div>
+          )}
+        </div>
+
+        <div className="field">
+          <label htmlFor={`${ids}-note`} className="label">{sv.todo.note}</label>
+          <textarea id={`${ids}-note`} className="input textarea todo-notefield" rows={3} maxLength={NOTE_MAX} value={note}
+            placeholder={sv.todo.notePlaceholder} onChange={(e) => setNote(e.target.value)} />
+        </div>
+
+        <button type="button" className="btn-primary" disabled={!valid || busy} onClick={save}>
+          {editing ? sv.sheet.saveChanges : sv.todo.add}
+        </button>
+        {editing && (
+          <button type="button" className="btn-danger-link" onClick={async () => {
+            if (!confirmDelete) return setConfirmDelete(true);
+            const t = todo!;
+            await deleteTodo(t.id);
+            onClose();
+            showToast(sv.undo.deleted(t.title), { label: sv.undo.undo, run: () => restoreTodo(t.id) });
+          }}>
+            {confirmDelete ? sv.sheet.confirmDelete : sv.todo.deleteTodo}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
