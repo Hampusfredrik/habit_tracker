@@ -571,15 +571,45 @@ button{cursor:pointer}
   .split{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
   .split-main{display:flex;flex-direction:column;gap:20px;min-width:0}
   .split-side{display:flex;flex-direction:column;gap:16px;position:sticky;top:0}
-  /* Att göra: the lists as columns */
-  .todo-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
-  .todo-board.single{display:flex}
-  .todo-board > .todo-list{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px 14px}
-  .todo-board > .todo-list .card{background:var(--bg)}
-  .todo-board .todo-list.sub{margin-left:6px}
-  .todo-board > .todo-list.drop-before{box-shadow:-4px 0 0 0 var(--accent)}
-  .todo-board > .todo-list.drop-after{box-shadow:4px 0 0 0 var(--accent)}
-  .todo-board > .todo-newlist,.todo-board > .todo-newcat{align-self:start}
+  /* Att göra: the lists down the left, the chosen one to the right */
+  .todo-desk{display:grid;grid-template-columns:256px minmax(0,1fr);gap:44px;align-items:start}
+  .desk-nav{position:sticky;top:0;display:flex;flex-direction:column;max-height:calc(100vh - 88px);overflow-y:auto;padding:0 4px 8px 0}
+  .desk-title{margin:0 0 14px 10px;font-size:28px;font-weight:700;letter-spacing:-0.02em}
+  .desk-nav-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+  .desk-nav-head{margin:22px 10px 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .desk-nav-li{border-radius:9px}
+  .desk-nav-item{width:100%;display:flex;align-items:center;gap:8px;min-height:38px;padding:0 10px;border:none;border-radius:9px;background:none;font-size:15px;font-weight:500;color:var(--ink2);text-align:left}
+  .desk-nav-item:hover{background:var(--fill)}
+  .desk-nav-item[aria-current="page"]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+  .desk-nav-li.sub .desk-nav-item{padding-left:28px;font-size:14px}
+  .desk-nav-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .desk-nav-count{font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+  .desk-nav-count.big{font-size:20px;font-weight:600}
+  .desk-nav-li.drop-into .desk-nav-item{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 0 0 0 2px var(--accent)}
+  .desk-nav-li.drop-before{box-shadow:0 -2px 0 0 var(--accent)}
+  .desk-nav-li.drop-after{box-shadow:0 2px 0 0 var(--accent)}
+  .desk-nav .todo-newlist,.desk-nav .todo-newcat{margin-top:14px}
+  .desk-nav .todo-newlist{border:none;background:none;padding:0 10px;color:var(--muted)}
+  .desk-nav .todo-newlist:hover{color:var(--accent)}
+  .desk-nav-hint{margin:14px 10px 0;color:var(--muted2)}
+  .desk-pane{display:flex;flex-direction:column;gap:22px;min-width:0;max-width:900px}
+  .desk-pane-head{display:flex;align-items:center;gap:12px;min-height:52px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .desk-pane-title{margin:0;font-size:28px;font-weight:700;letter-spacing:-0.02em}
+  .desk-pane-tools{margin-left:auto;display:flex;align-items:center;gap:14px}
+  .desk-add{min-height:40px;padding:0 16px;font-size:15px}
+  .desk-add svg{width:18px;height:18px}
+  .desk-body,.desk-group{display:flex;flex-direction:column;gap:26px}
+  .desk-sec{display:flex;flex-direction:column;border-radius:10px;transition:background .12s}
+  .desk-sec.drop-into{background:color-mix(in srgb,var(--accent) 8%,transparent);box-shadow:0 0 0 2px var(--accent)}
+  .desk-sec-title{display:flex;align-items:center;gap:8px;min-height:30px;margin:0 0 2px;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .desk-sec-add{width:28px;height:28px;border:none;border-radius:7px;background:none;color:var(--muted);display:grid;place-items:center;opacity:0}
+  .desk-sec:hover .desk-sec-add,.desk-sec-add:focus-visible{opacity:1}
+  .desk-sec-add:hover{background:var(--fill);color:var(--accent)}
+  .desk-rows{display:flex;flex-direction:column}
+  .desk-rows .todo-row{background:none;border-radius:8px;border-bottom:1px solid var(--line)}
+  .desk-rows .todo-row:hover{background:var(--card)}
+  .desk-rows .todo-row .row-open,.desk-rows .todo-row .check-btn{min-height:52px}
+  .desk-done{padding-top:6px;border-top:1px solid var(--line)}
   /* Trackers and Översikt: cards side by side */
   .tracker-grid,.ov-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:16px;align-items:start}
   /* Inställningar: two columns of sections */

@@ -58,9 +58,9 @@ export function TodoCategoriesSheet({ categories, onClose }: { categories: TodoC
 }
 
 /** One of your categories with its subcategories, and its sharing. */
-function CategoryBlock({ c, subs }: { c: TodoCategory; subs: TodoCategory[] }) {
+export function CategoryBlock({ c, subs, shareOpen = false }: { c: TodoCategory; subs: TodoCategory[]; shareOpen?: boolean }) {
   const [adding, setAdding] = useState<string | null>(null);
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState(shareOpen);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!adding?.trim()) return;
@@ -125,7 +125,7 @@ function NameRow({ c, sub = false }: { c: TodoCategory; sub?: boolean }) {
 }
 
 /** A list someone shared with you: who shared it, and a way to leave. */
-function SharedInCategory({ c, subs }: { c: TodoCategory; subs: TodoCategory[] }) {
+export function SharedInCategory({ c, subs }: { c: TodoCategory; subs: TodoCategory[] }) {
   const shared = useSharedIn();
   const contacts = useContacts();
   const share = shared.find((s) => s.todo_category_id === c.id);
@@ -152,6 +152,37 @@ function SharedInCategory({ c, subs }: { c: TodoCategory; subs: TodoCategory[] }
         )}
       </div>
       {note && <span className="status-note" role="status">{note}</span>}
+    </div>
+  );
+}
+
+/** One list's settings (computer, from its ⋯): name, subcategories, sharing, remove. */
+export function ListSheet({ category, categories, onClose }: { category: TodoCategory; categories: TodoCategory[]; onClose: () => void }) {
+  const ids = useId();
+  const account = useAccount();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const subs = categories.filter((c) => c.parent_id === category.id).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'sv'));
+  const top = !category.parent_id || !categories.some((c) => c.id === category.parent_id);
+  return (
+    <div className="sheet-wrap">
+      <div className="scrim" onClick={onClose} />
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={`${ids}-title`}>
+        <div className="sheet-head">
+          <h2 id={`${ids}-title`} className="sheet-title">{category.name}</h2>
+          <button type="button" className="link-btn strong" onClick={onClose}>{sv.todo.close}</button>
+        </div>
+        {isSharedIn(category, account) ? (
+          <SharedInCategory c={category} subs={subs} />
+        ) : top ? (
+          <CategoryBlock c={category} subs={subs} shareOpen />
+        ) : (
+          <div className="cat-block"><NameRow c={category} /></div>
+        )}
+      </div>
     </div>
   );
 }

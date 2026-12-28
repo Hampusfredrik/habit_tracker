@@ -346,3 +346,25 @@ export function useTodoCollapsed(): [Set<string>, (key: string) => void] {
   }, []);
   return [closed, toggle];
 }
+
+const VIEW_KEY = 'todoView';
+
+/** On a computer: the list shown ('today', 'upcoming', 'all', 'none' or a category's id). */
+export function useTodoView(): [string, (v: string) => void] {
+  const [view, setView] = useState<string>(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) || 'all';
+    } catch {
+      return 'all';
+    }
+  });
+  const set = useCallback((v: string) => {
+    setView(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      // Not remembered; still used now.
+    }
+  }, []);
+  return [view, set];
+}

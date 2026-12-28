@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 // Tabs are plain app state, mirrored to location.hash so a reload on
 // GitHub Pages never hits a 404 (no router, no path-based URLs).
 
@@ -24,4 +26,18 @@ export function tabFromHash(hash: string, wide = isWide()): Tab {
 
 export function hashForTab(tab: Tab): string {
   return `#/${tab}`;
+}
+
+/** Is the window wide enough for the computer layout (follows resizing). */
+export function useWide(): boolean {
+  return useSyncExternalStore(
+    (on) => {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {};
+      const m = window.matchMedia(WIDE_QUERY);
+      m.addEventListener('change', on);
+      return () => m.removeEventListener('change', on);
+    },
+    isWide,
+    () => false,
+  );
 }
