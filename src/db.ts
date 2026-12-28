@@ -111,6 +111,8 @@ export interface Todo extends SyncFields {
   due_time: string | null; // HH:MM, only with due_day
   done_at: string | null; // ISO, when it was ticked off
   created_at: string; // ISO
+  /** Set on a subtask (deluppgift): the to-do it belongs to. One level only. */
+  parent_id?: string | null;
 }
 
 export class HabitDB extends Dexie {
@@ -143,6 +145,10 @@ export class HabitDB extends Dexie {
     this.version(3).stores({
       todoCategories: 'id, sort, dirty',
       todos: 'id, category_id, dirty',
+    });
+    // Subtasks.
+    this.version(4).stores({
+      todos: 'id, category_id, parent_id, dirty',
     });
   }
 }

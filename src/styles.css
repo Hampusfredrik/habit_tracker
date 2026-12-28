@@ -449,3 +449,6 @@ button{cursor:pointer}
 .todo-newcat{display:flex;gap:8px;align-items:center;margin-top:8px}
 .todo-newcat .input{flex:1;min-width:0}
 .todo-notefield{min-height:80px}
+.todo-count{font-weight:600;color:var(--ink2)}
+.box.small.round{width:24px;height:24px;border-radius:50%}
+.todo-row .steps{padding-left:58px}

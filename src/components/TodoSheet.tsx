@@ -2,13 +2,15 @@ import { useEffect, useId, useState } from 'react';
 import type { Priority, Todo, TodoCategory } from '../db';
 import { sv } from '../i18n/sv';
 import { dayKey } from '../lib/dates';
-import { addCategory, CATEGORY_MAX, deleteTodo, NOTE_MAX, restoreTodo, saveTodo, TITLE_MAX } from '../data/todos';
+import { addCategory, CATEGORY_MAX, deleteTodo, NOTE_MAX, restoreTodo, saveTodo, TITLE_MAX, type SubtaskDraft } from '../data/todos';
 import { showToast } from '../lib/toast';
-import { SmallPlusIcon } from './Icons';
+import { MinusIcon, SmallPlusIcon } from './Icons';
 import { Switch } from './RoutineSheet';
 
 interface Props {
   todo: Todo | null;
+  /** The to-do's subtasks, in order (empty for a new one). */
+  subtasks: Todo[];
   categories: TodoCategory[];
   today: Date;
   /** For a new to-do: the category the list is filtered to. */
@@ -18,7 +20,7 @@ interface Props {
 
 const PRIORITIES: Priority[] = [0, 1, 2, 3];
 
-export function TodoSheet({ todo, categories, today, initialCategory = null, onClose }: Props) {
+export function TodoSheet({ todo, subtasks, categories, today, initialCategory = null, onClose }: Props) {
   const ids = useId();
   const editing = !!todo;
   const [title, setTitle] = useState(todo?.title ?? '');
@@ -30,6 +32,8 @@ export function TodoSheet({ todo, categories, today, initialCategory = null, onC
   const [categoryId, setCategoryId] = useState<string | null>(todo ? todo.category_id : initialCategory);
   const [priority, setPriority] = useState<Priority>(todo?.priority ?? 0);
   const [newCat, setNewCat] = useState<string | null>(null);
+  const [subs, setSubs] = useState<SubtaskDraft[]>(() => subtasks.map((s) => ({ id: s.id, title: s.title })));
+  const setSubAt = (i: number, title: string) => setSubs((x) => x.map((s, j) => (j === i ? { ...s, title } : s)));
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const valid = title.trim().length > 0 && (!dateOn || /^\d{4}-\d{2}-\d{2}$/.test(day));
@@ -48,7 +52,7 @@ export function TodoSheet({ todo, categories, today, initialCategory = null, onC
       // A new category typed but not added yet is added on save.
       if (newCat !== null && newCat.trim()) cat = await addCategory(newCat);
       await saveTodo({
-        title, note, categoryId: cat, priority,
+        title, note, categoryId: cat, priority, subtasks: subs,
         dueDay: dateOn ? day : null,
         dueTime: dateOn && timeOn && /^\d{2}:\d{2}$/.test(time) ? time : null,
       }, todo?.id);
@@ -83,6 +87,32 @@ export function TodoSheet({ todo, categories, today, initialCategory = null, onC
           <input id={`${ids}-what`} className="input" type="text" value={title} maxLength={TITLE_MAX} placeholder={sv.todo.whatPlaceholder}
             autoComplete="off" enterKeyHint="done" autoFocus={!editing}
             onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); }} />
+        </div>
+
+        <div className="group-box">
+          <div className="group-row">
+            <span className="row-labels">
+              <span className="row-label">{sv.todo.subtasks}</span>
+              <span className="hint">{subs.some((s) => s.title.trim()) ? sv.todo.subtasksHint : sv.todo.subtasksEmpty}</span>
+            </span>
+          </div>
+          <div className="steps-edit">
+            {subs.map((s, i) => (
+              <div key={s.id ?? `new-${i}`} className="step-edit">
+                <input className="input small" type="text" value={s.title} placeholder={sv.todo.subtaskPlaceholder} aria-label={sv.todo.subtaskLabel(i + 1)}
+                  enterKeyHint="next" autoComplete="off" maxLength={TITLE_MAX} autoFocus={!s.id && i === subs.length - 1 && !s.title}
+                  onChange={(e) => setSubAt(i, e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && s.title.trim()) setSubs((x) => [...x, { title: '' }]); }} />
+                <button type="button" className="icon-btn outline" aria-label={sv.todo.removeSubtask(s.title.trim())}
+                  onClick={() => setSubs((x) => x.filter((_, j) => j !== i))}>
+                  <MinusIcon />
+                </button>
+              </div>
+            ))}
+            <button type="button" className="add-dashed" onClick={() => setSubs((x) => [...x, { title: '' }])}>
+              <SmallPlusIcon /> {sv.todo.addSubtask}
+            </button>
+          </div>
         </div>
 
         <div className="group-box">

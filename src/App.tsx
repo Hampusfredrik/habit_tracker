@@ -31,6 +31,7 @@ import { TodoView } from './components/TodoView';
 import { TodoSheet } from './components/TodoSheet';
 import { TodoCategoriesSheet } from './components/TodoCategoriesSheet';
 import { useTodoCategories, useTodos } from './data/todos';
+import { subtasksByParent } from './lib/todos';
 import type { Todo } from './db';
 
 function useSystemDark(): boolean {
@@ -263,6 +264,7 @@ export default function App() {
       <TabBar current={tab} onChange={changeTab} />
       {todoSheet && todoCategories && (
         <TodoSheet key={'d' + (todoSheet.todo?.id ?? 'new')} todo={todoSheet.todo} categories={todoCategories} today={today}
+          subtasks={todoSheet.todo && todos ? (subtasksByParent(todos).get(todoSheet.todo.id) ?? []) : []}
           onClose={() => setTodoSheet(null)} />
       )}
       {categorySheet && todoCategories && <TodoCategoriesSheet categories={todoCategories} onClose={() => setCategorySheet(false)} />}

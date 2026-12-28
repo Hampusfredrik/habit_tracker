@@ -62,7 +62,7 @@ export interface GroupLabels {
  * - created: one list, newest first.
  */
 export function groupTodos(todos: Todo[], categories: TodoCategory[], sort: TodoSort, now: Date, labels: GroupLabels): TodoGroup[] {
-  const open = todos.filter((t) => !t.deleted_at && !t.done_at);
+  const open = todos.filter((t) => !t.deleted_at && !t.done_at && !t.parent_id);
   const out: TodoGroup[] = [];
   const push = (g: TodoGroup) => {
     if (g.items.length) out.push(g);
@@ -107,10 +107,23 @@ export function groupTodos(todos: Todo[], categories: TodoCategory[], sort: Todo
 
 /** Done to-dos, most recently done first. */
 export function doneTodos(todos: Todo[]): Todo[] {
-  return todos.filter((t) => !t.deleted_at && !!t.done_at).sort((a, b) => b.done_at!.localeCompare(a.done_at!));
+  return todos.filter((t) => !t.deleted_at && !!t.done_at && !t.parent_id).sort((a, b) => b.done_at!.localeCompare(a.done_at!));
 }
 
 /** Only those in a category (null = all). An id that no longer exists shows those with none. */
 export function filterByCategory(todos: Todo[], categoryId: string | null): Todo[] {
   return categoryId === null ? todos : todos.filter((t) => t.category_id === categoryId);
+}
+
+/** Each to-do's subtasks that aren't removed, in order. */
+export function subtasksByParent(todos: Todo[]): Map<string, Todo[]> {
+  const out = new Map<string, Todo[]>();
+  for (const t of todos) {
+    if (!t.parent_id || t.deleted_at) continue;
+    const list = out.get(t.parent_id) ?? [];
+    list.push(t);
+    out.set(t.parent_id, list);
+  }
+  for (const list of out.values()) list.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  return out;
 }

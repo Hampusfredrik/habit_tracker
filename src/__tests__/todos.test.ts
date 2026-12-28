@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HabitDB, type Todo, type TodoCategory } from '../db';
-import { addCategory, clearDone, deleteCategory, renameCategory, restoreTodos, saveTodo, setTodoDone } from '../data/todos';
-import { doneTodos, filterByCategory, groupTodos, isLate } from '../lib/todos';
+import { addCategory, clearDone, deleteCategory, deleteTodo, renameCategory, restoreTodo, restoreTodos, saveTodo, setTodoDone, undoDone } from '../data/todos';
+import { doneTodos, filterByCategory, groupTodos, isLate, subtasksByParent } from '../lib/todos';
 import { makeBackup, parseBackup, restoreBackup } from '../data/backup';
 
 const labels = {
@@ -105,6 +105,54 @@ describe('to-do data', () => {
     await deleteCategory(cat, db);
     expect((await db.todoCategories.get(cat))?.deleted_at).toBeTruthy();
     expect(await db.todos.get(id)).toMatchObject({ category_id: null, deleted_at: null, dirty: 1 });
+  });
+
+  it('subtasks: saved in order, edited, and kept out of the list itself', async () => {
+    const cat = await addCategory('Föreningen', db);
+    const draft = { title: 'Fixa med årsmötet', note: '', categoryId: cat, priority: 2 as const, dueDay: null, dueTime: null };
+    const id = await saveTodo({ ...draft, subtasks: [{ title: 'Köpa fika' }, { title: ' ' }, { title: 'Boka lokal' }] }, undefined, db);
+    let subs = subtasksByParent(await db.todos.toArray()).get(id)!;
+    expect(subs.map((s) => s.title)).toEqual(['Köpa fika', 'Boka lokal']);
+    expect(subs.every((s) => s.parent_id === id && s.dirty === 1)).toBe(true);
+    // Only the to-do itself is in the list; its subtasks go with it.
+    const g = groupTodos(await db.todos.toArray(), [], 'created', new Date(), labels);
+    expect(g[0].items.map((x) => x.title)).toEqual(['Fixa med årsmötet']);
+    // Rename one, drop one, add one; leaving subtasks out keeps them.
+    await saveTodo({ ...draft, subtasks: [{ id: subs[1].id, title: 'Boka stor lokal' }, { title: 'Skriva kallelse' }] }, id, db);
+    await saveTodo({ ...draft, title: 'Årsmötet' }, id, db);
+    subs = subtasksByParent(await db.todos.toArray()).get(id)!;
+    expect(subs.map((s) => s.title)).toEqual(['Boka stor lokal', 'Skriva kallelse']);
+    expect((await db.todos.toArray()).find((x) => x.title === 'Köpa fika')?.deleted_at).toBeTruthy();
+  });
+
+  it('subtasks: the last one ticked ticks the to-do; opening one opens it again', async () => {
+    const id = await saveTodo({ title: 'Årsmöte', note: '', categoryId: null, priority: 0, dueDay: null, dueTime: null, subtasks: [{ title: 'A' }, { title: 'B' }] }, undefined, db);
+    const [a, b] = subtasksByParent(await db.todos.toArray()).get(id)!;
+    expect((await setTodoDone(a.id, true, db)).parentDone).toBe(false);
+    expect((await db.todos.get(id))?.done_at).toBeNull();
+    const res = await setTodoDone(b.id, true, db);
+    expect(res.parentDone).toBe(true);
+    expect((await db.todos.get(id))?.done_at).toBeTruthy();
+    await undoDone(res.changed, db); // Ångra: B and the to-do open again, A stays done
+    expect((await db.todos.get(id))?.done_at).toBeNull();
+    expect((await db.todos.get(b.id))?.done_at).toBeNull();
+    expect((await db.todos.get(a.id))?.done_at).toBeTruthy();
+    await setTodoDone(id, true, db); // ticking the to-do ticks what is left
+    expect((await db.todos.get(b.id))?.done_at).toBeTruthy();
+    await setTodoDone(a.id, false, db);
+    expect((await db.todos.get(id))?.done_at).toBeNull();
+  });
+
+  it('subtasks go and come back with their to-do', async () => {
+    const id = await saveTodo({ title: 'Årsmöte', note: '', categoryId: null, priority: 0, dueDay: null, dueTime: null, subtasks: [{ title: 'A' }] }, undefined, db);
+    const [a] = subtasksByParent(await db.todos.toArray()).get(id)!;
+    await deleteTodo(id, db);
+    expect((await db.todos.get(a.id))?.deleted_at).toBeTruthy();
+    await restoreTodo(id, db);
+    expect((await db.todos.get(a.id))?.deleted_at).toBeNull();
+    await setTodoDone(id, true, db);
+    const cleared = await clearDone([id], db);
+    expect(cleared.sort()).toEqual([id, a.id].sort());
   });
 
   it('is part of backups, and older backups without it still restore', async () => {

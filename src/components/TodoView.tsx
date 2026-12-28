@@ -3,8 +3,8 @@ import type { Todo, TodoCategory } from '../db';
 import { sv } from '../i18n/sv';
 import { capitalize, dayKey, formatShortDate, formatWeekday, addDays } from '../lib/dates';
 import { parseDay } from '../lib/routines';
-import { doneTodos, filterByCategory, groupTodos, isLate, TODO_SORTS } from '../lib/todos';
-import { clearDone, restoreTodos, setTodoDone, useTodoSort } from '../data/todos';
+import { doneTodos, filterByCategory, groupTodos, isLate, subtasksByParent, TODO_SORTS } from '../lib/todos';
+import { clearDone, restoreTodos, setTodoDone, undoDone, useTodoSort } from '../data/todos';
 import { showToast } from '../lib/toast';
 import { CheckIcon, ChevronDownIcon, ClockIcon, PlusIcon } from './Icons';
 
@@ -48,10 +48,15 @@ export function TodoView(p: Props) {
   const catName = new Map(p.categories.map((c) => [c.id, c.name]));
   const openCount = groups.reduce((a, g) => a + g.items.length, 0);
 
+  const subs = subtasksByParent(p.todos);
   const toggle = async (t: Todo) => {
     const on = !t.done_at;
-    await setTodoDone(t.id, on);
-    if (on) showToast(sv.todo.doneToast(t.title), { label: sv.undo.undo, run: () => setTodoDone(t.id, false) });
+    const res = await setTodoDone(t.id, on);
+    if (!on) return;
+    // Ticking the last subtask ticks its to-do: say so, and let Ångra open both.
+    const parent = t.parent_id ? p.todos.find((x) => x.id === t.parent_id) : undefined;
+    const msg = res.parentDone && parent ? sv.todo.doneToast(parent.title) : t.parent_id ? null : sv.todo.doneToast(t.title);
+    if (msg) showToast(msg, { label: sv.undo.undo, run: () => undoDone(res.changed) });
   };
 
   const row = (t: Todo, late = false) => {
@@ -59,6 +64,8 @@ export function TodoView(p: Props) {
     const isDone = !!t.done_at;
     const lateNow = late || isLate(t, p.now);
     const category = t.category_id ? catName.get(t.category_id) : undefined;
+    const children = subs.get(t.id) ?? [];
+    const doneKids = children.filter((s) => !!s.done_at).length;
     return (
       <div key={t.id} className={'card row-card todo-row' + (isDone ? ' is-done' : '')}>
         <div className="row-main">
@@ -69,8 +76,10 @@ export function TodoView(p: Props) {
           <button type="button" className={'row-open' + (isDone ? ' finished' : '')} aria-label={sv.todo.ariaEdit(t.title)} onClick={() => p.onEdit(t)}>
             <span className="row-text">
               <span className={'row-name todo-title' + (isDone ? ' struck' : '')}>{t.title}</span>
-              {(due || category || t.note) && !isDone && (
+              {(due || category || t.note || children.length > 0) && !isDone && (
                 <span className="row-sub">
+                  {children.length > 0 && <span className="todo-count">{sv.todo.subCount(doneKids, children.length)}</span>}
+                  {children.length > 0 && (due || category) && <span aria-hidden="true">·</span>}
                   {due && <span className={'row-time' + (lateNow ? ' late' : '')}>{t.due_time && <ClockIcon />}{due}</span>}
                   {due && category && <span aria-hidden="true">·</span>}
                   {category && <span className="todo-cat">{category}</span>}
@@ -85,6 +94,20 @@ export function TodoView(p: Props) {
             )}
           </button>
         </div>
+        {children.length > 0 && !isDone && (
+          <div className="steps" role="group" aria-label={sv.todo.ariaSubtasks(t.title)}>
+            {children.map((s) => {
+              const on = !!s.done_at;
+              return (
+                <button key={s.id} type="button" className="step" aria-pressed={on}
+                  aria-label={on ? sv.todo.ariaUndo(s.title) : sv.todo.ariaDone(s.title)} onClick={() => void toggle(s)}>
+                  <span className={'box small round' + (on ? ' on' : '')}>{on && <CheckIcon size={14} color="var(--on-accent)" />}</span>
+                  <span className={'step-name' + (on ? ' struck' : '')}>{s.title}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   };

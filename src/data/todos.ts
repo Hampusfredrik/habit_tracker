@@ -19,7 +19,14 @@ export function useTodoCategories(): TodoCategory[] | undefined {
   return useLiveQuery(async () => (await db.todoCategories.orderBy('sort').toArray()).filter((c) => !c.deleted_at), []);
 }
 
+export interface SubtaskDraft {
+  id?: string;
+  title: string;
+}
+
 export interface TodoDraft {
+  /** The subtasks in order; leave out to keep them as they are. Empty titles are dropped. */
+  subtasks?: SubtaskDraft[];
   title: string;
   note: string;
   categoryId: string | null;
@@ -44,39 +51,118 @@ export async function saveTodo(draft: TodoDraft, editId?: string, d: HabitDB = d
     updated_at: nowIso(),
     dirty: 1 as const,
   };
-  if (editId) {
-    await d.todos.update(editId, base);
-    return editId;
+  return d.transaction('rw', d.todos, async () => {
+    let id = editId;
+    if (id) await d.todos.update(id, base);
+    else {
+      id = newId();
+      await d.todos.add({ ...base, id, household_id: null, deleted_at: null, done_at: null, created_at: nowIso(), parent_id: null });
+    }
+    if (draft.subtasks) await saveSubtasks(d, id, draft.subtasks);
+    return id;
+  });
+}
+
+/** Make a to-do's subtasks match the list: rename, add, and remove (soft) the ones left out. */
+async function saveSubtasks(d: HabitDB, parentId: string, drafts: SubtaskDraft[]): Promise<void> {
+  const t = nowIso();
+  const base = Date.now();
+  const existing = (await d.todos.where('parent_id').equals(parentId).toArray()).filter((s) => !s.deleted_at);
+  const keep = drafts.map((s) => ({ ...s, title: s.title.trim().slice(0, TITLE_MAX) })).filter((s) => s.title);
+  const kept = new Set(keep.map((s) => s.id).filter(Boolean));
+  for (const s of existing) if (!kept.has(s.id)) await d.todos.update(s.id, { deleted_at: t, updated_at: t, dirty: 1 });
+  for (const [i, s] of keep.entries()) {
+    // created_at keeps their order.
+    const created_at = new Date(base + i).toISOString();
+    const old = s.id ? existing.find((x) => x.id === s.id) : undefined;
+    if (old) {
+      if (old.title !== s.title || old.created_at !== created_at) await d.todos.update(old.id, { title: s.title, created_at, updated_at: t, dirty: 1 });
+    } else {
+      await d.todos.add({
+        id: newId(), parent_id: parentId, title: s.title, note: null, category_id: null, priority: 0, due_day: null, due_time: null,
+        done_at: null, created_at, household_id: null, updated_at: t, deleted_at: null, dirty: 1,
+      });
+    }
   }
-  const id = newId();
-  await d.todos.add({ ...base, id, household_id: null, deleted_at: null, done_at: null, created_at: nowIso() });
-  return id;
 }
 
-/** Tick off a to-do, or open it again. */
-export async function setTodoDone(id: string, done: boolean, d: HabitDB = db): Promise<void> {
+const liveSubtasks = async (d: HabitDB, parentId: string) =>
+  (await d.todos.where('parent_id').equals(parentId).toArray()).filter((s) => !s.deleted_at);
+
+/**
+ * Tick off a to-do, or open it again. Returns the ids that changed, for Ångra.
+ * - A to-do with subtasks: ticking it ticks the open subtasks too.
+ * - A subtask: ticking the last one ticks its to-do; opening one opens the to-do again.
+ */
+export async function setTodoDone(id: string, done: boolean, d: HabitDB = db): Promise<{ changed: string[]; parentDone: boolean }> {
   const t = nowIso();
-  await d.todos.update(id, { done_at: done ? t : null, updated_at: t, dirty: 1 });
+  const changed: string[] = [];
+  let parentDone = false;
+  await d.transaction('rw', d.todos, async () => {
+    const todo = await d.todos.get(id);
+    if (!todo) return;
+    const set = async (x: string, on: boolean) => {
+      await d.todos.update(x, { done_at: on ? t : null, updated_at: t, dirty: 1 });
+      changed.push(x);
+    };
+    await set(id, done);
+    if (!todo.parent_id) {
+      if (done) for (const s of await liveSubtasks(d, id)) if (!s.done_at) await set(s.id, true);
+      return;
+    }
+    const parent = await d.todos.get(todo.parent_id);
+    if (!parent || parent.deleted_at) return;
+    const siblings = await liveSubtasks(d, parent.id);
+    if (done && !parent.done_at && siblings.every((s) => s.id === id || !!s.done_at)) {
+      await set(parent.id, true);
+      parentDone = true;
+    }
+    if (!done && parent.done_at) await set(parent.id, false);
+  });
+  return { changed, parentDone };
 }
 
+/** Ångra after ticking: open these again. */
+export async function undoDone(ids: string[], d: HabitDB = db): Promise<void> {
+  const t = nowIso();
+  await d.transaction('rw', d.todos, async () => {
+    for (const id of ids) await d.todos.update(id, { done_at: null, updated_at: t, dirty: 1 });
+  });
+}
+
+/** Remove a to-do and its subtasks. */
 export async function deleteTodo(id: string, d: HabitDB = db): Promise<void> {
-  const t = nowIso();
-  await d.todos.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
+  await clearIds(d, [id]);
 }
 
+/** Bring back a removed to-do with the subtasks removed with it. */
 export async function restoreTodo(id: string, d: HabitDB = db): Promise<void> {
-  await d.todos.update(id, { deleted_at: null, updated_at: nowIso(), dirty: 1 });
+  const todo = await d.todos.get(id);
+  if (!todo?.deleted_at) return;
+  const subs = (await d.todos.where('parent_id').equals(id).toArray()).filter((s) => s.deleted_at === todo.deleted_at).map((s) => s.id);
+  await restoreTodos([id, ...subs], d);
+}
+
+/** Soft-delete these and their subtasks; returns every id removed. */
+async function clearIds(d: HabitDB, ids: string[]): Promise<string[]> {
+  const t = nowIso();
+  const out: string[] = [];
+  await d.transaction('rw', d.todos, async () => {
+    for (const id of ids) {
+      for (const x of [id, ...(await liveSubtasks(d, id)).map((s) => s.id)]) {
+        await d.todos.update(x, { deleted_at: t, updated_at: t, dirty: 1 });
+        out.push(x);
+      }
+    }
+  });
+  return out;
 }
 
 /** Remove these done to-dos (Rensa klara: those shown). Returns the ids removed, for Ångra. */
 export async function clearDone(shown: string[], d: HabitDB = db): Promise<string[]> {
-  const t = nowIso();
   const want = new Set(shown);
   const ids = (await d.todos.filter((x) => want.has(x.id) && !x.deleted_at && !!x.done_at).primaryKeys()) as string[];
-  await d.transaction('rw', d.todos, async () => {
-    for (const id of ids) await d.todos.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
-  });
-  return ids;
+  return clearIds(d, ids);
 }
 
 export async function restoreTodos(ids: string[], d: HabitDB = db): Promise<void> {
